@@ -7,7 +7,9 @@ package com.sap.cloud.security.test.integration;
 
 import com.sap.cloud.security.config.Environments;
 import com.sap.cloud.security.config.OAuth2ServiceConfiguration;
+import com.sap.cloud.security.config.OAuth2ServiceConfigurationBuilder;
 import com.sap.cloud.security.config.Service;
+import com.sap.cloud.security.config.ServiceConstants;
 import com.sap.cloud.security.test.extension.SecurityTestExtension;
 import com.sap.cloud.security.token.Token;
 import com.sap.cloud.security.token.validation.CombiningValidator;
@@ -34,6 +36,11 @@ public class XsuaaMultipleBindingsIntegrationTest {
 		OAuth2ServiceConfiguration configuration = Environments.readFromInput(
 						XsuaaMultipleBindingsIntegrationTest.class.getResourceAsStream("/vcap_services-multiple.json"))
 				.getXsuaaConfiguration();
+
+		// Bind the JWKS endpoint to the mocked service instance instead of relying on the token's JKU header.
+		configuration = OAuth2ServiceConfigurationBuilder.fromConfiguration(configuration)
+				.withProperty(ServiceConstants.XSUAA.UAA_DOMAIN, extension.getContext().getWireMockServer().baseUrl())
+				.build();
 
 		CombiningValidator<Token> tokenValidator = JwtValidatorBuilder.getInstance(configuration).build();
 
