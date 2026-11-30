@@ -10,6 +10,23 @@ public class LocalhostIssuerValidator implements TestIssuerValidator {
 
 	@Override
 	public boolean isValidIssuer(String issuer) {
-		return issuer.startsWith("http://localhost") || issuer.startsWith("https://localhost");
+		return isLocalhostIssuer(issuer, "http://") || isLocalhostIssuer(issuer, "https://");
+	}
+
+	/**
+	 * Accepts only issuers whose host is exactly {@code localhost}, optionally followed by a port
+	 * ({@code localhost:1234}) or a path ({@code localhost/...}). A bare
+	 * {@code startsWith(scheme + "localhost")} would also accept hosts such as
+	 * {@code localhost.example.com} (an improper-prefix comparison, CWE-697), so the character
+	 * immediately after {@code localhost} must be end-of-string, ':' (port) or '/' (path).
+	 */
+	private static boolean isLocalhostIssuer(String issuer, String scheme) {
+		if (issuer == null || !issuer.startsWith(scheme)) {
+			return false;
+		}
+		String rest = issuer.substring(scheme.length());
+		return rest.equals("localhost")
+				|| rest.startsWith("localhost:")
+				|| rest.startsWith("localhost/");
 	}
 }
