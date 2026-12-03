@@ -8,6 +8,8 @@ package com.sap.cloud.security.xsuaa.client;
 import com.sap.cloud.security.config.ClientCredentials;
 import com.sap.cloud.security.xsuaa.http.HttpHeaders;
 import com.sap.cloud.security.xsuaa.tokenflows.TokenCacheConfiguration;
+import com.sap.cloud.security.xsuaa.tokenflows.TokenFlowException;
+import com.sap.cloud.security.xsuaa.tokenflows.XsuaaTokenFlows;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,12 +20,13 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TokenServiceSubdomainTest {
 
 	private static final URI TOKEN_ENDPOINT = URI.create("https://tenant-a.example.com/oauth/token");
 	private static final ClientCredentials CLIENT = new ClientCredentials("client-id", "client-secret");
+	private static final String VALIDATION_MESSAGE = "Subdomain must be a single RFC 1123 DNS label";
 
 	@ParameterizedTest
 	@MethodSource("grantAndCacheModes")
@@ -32,7 +35,27 @@ class TokenServiceSubdomainTest {
 		for (String subdomain : List.of("tenant.example", "tenant/", "tenant//", "tenant?", "tenant#",
 				"tenant@other", "tenant:8080", "tenant\\", "tenant%2F", "tenant_name", "-tenant", "tenant-",
 				" tenant", "tenant\n", "täst", "a".repeat(64))) {
-			assertThatIllegalArgumentException().isThrownBy(() -> request(service, grant, cacheMode, subdomain));
+			OAuth2ServiceException exception = assertThrows(OAuth2ServiceException.class,
+					() -> request(service, grant, cacheMode, subdomain));
+			assertThat(exception).hasMessage(VALIDATION_MESSAGE).hasCauseInstanceOf(IllegalArgumentException.class);
+			assertThat(exception.getCause()).hasMessage(VALIDATION_MESSAGE);
+			assertThat(exception.getHttpStatusCode()).isZero();
+		}
+		assertThat(service.requests).isEmpty();
+	}
+
+	@ParameterizedTest
+	@MethodSource("grantAndCacheModes")
+	void exposesValidationFailuresAsTokenFlowException(Grant grant, CacheMode cacheMode) {
+		RecordingTokenService service = new RecordingTokenService(cacheMode.configuration);
+		for (String subdomain : List.of("tenant/", "a".repeat(64))) {
+			TokenFlowException exception = assertThrows(TokenFlowException.class,
+					() -> requestViaFlow(service, grant, cacheMode, subdomain));
+			assertThat(exception).hasMessageContaining(VALIDATION_MESSAGE)
+					.hasCauseInstanceOf(OAuth2ServiceException.class)
+					.hasRootCauseInstanceOf(IllegalArgumentException.class);
+			assertThat(exception.getCause()).hasMessage(VALIDATION_MESSAGE);
+			assertThat(exception.getCause().getCause()).hasMessage(VALIDATION_MESSAGE);
 		}
 		assertThat(service.requests).isEmpty();
 	}
@@ -65,6 +88,22 @@ class TokenServiceSubdomainTest {
 					TOKEN_ENDPOINT, CLIENT, "refresh-token", subdomain, cacheMode.disableCacheForRequest);
 			case JWT_BEARER -> service.retrieveAccessTokenViaJwtBearerTokenGrant(
 					TOKEN_ENDPOINT, CLIENT, "assertion", subdomain, null, cacheMode.disableCacheForRequest);
+		};
+	}
+
+	private OAuth2TokenResponse requestViaFlow(RecordingTokenService service, Grant grant, CacheMode cacheMode,
+			String subdomain) throws TokenFlowException {
+		XsuaaTokenFlows flows = new XsuaaTokenFlows(service,
+				new XsuaaDefaultEndpoints("https://tenant-a.example.com", null), CLIENT);
+		return switch (grant) {
+			case CLIENT_CREDENTIALS -> flows.clientCredentialsTokenFlow()
+					.subdomain(subdomain).disableCache(cacheMode.disableCacheForRequest).execute();
+			case PASSWORD -> flows.passwordTokenFlow().username("user").password("password")
+					.subdomain(subdomain).disableCache(cacheMode.disableCacheForRequest).execute();
+			case REFRESH_TOKEN -> flows.refreshTokenFlow().refreshToken("refresh-token")
+					.subdomain(subdomain).disableCache(cacheMode.disableCacheForRequest).execute();
+			case JWT_BEARER -> flows.jwtBearerTokenFlow().token("assertion")
+					.subdomain(subdomain).disableCache(cacheMode.disableCacheForRequest).execute();
 		};
 	}
 
