@@ -37,7 +37,7 @@ public interface OAuth2TokenService {
 	 * 		set to true disables the token cache for this request.
 	 * @return the OAuth2AccessToken.
 	 * @throws OAuth2ServiceException
-	 * 		in case of an error during the http request.
+	 * 		if the subdomain is invalid or an error occurs while preparing or sending the token request.
 	 */
 	OAuth2TokenResponse retrieveAccessTokenViaClientCredentialsGrant(@Nonnull URI tokenEndpointUri,
 			@Nonnull ClientIdentity clientIdentity,
@@ -62,7 +62,7 @@ public interface OAuth2TokenService {
 	 * 		set to true disables the token cache for this request.
 	 * @return the OAuth2AccessToken
 	 * @throws OAuth2ServiceException
-	 * 		in case of an error during the http request.
+	 * 		if the subdomain is invalid or an error occurs while preparing or sending the token request.
 	 */
 	OAuth2TokenResponse retrieveAccessTokenViaRefreshToken(URI tokenEndpointUri, ClientIdentity clientIdentity,
 			String refreshToken, @Nullable String subdomain, boolean disableCacheForRequest)
@@ -87,7 +87,7 @@ public interface OAuth2TokenService {
 	 * 		set to true disables the token cache for this request.
 	 * @return the OAuth2AccessToken
 	 * @throws OAuth2ServiceException
-	 * 		in case of an error during the http request.
+	 * 		if the subdomain is invalid or an error occurs while preparing or sending the token request.
 	 */
 	OAuth2TokenResponse retrieveAccessTokenViaPasswordGrant(URI tokenEndpointUri, ClientIdentity clientIdentity,
 			String username, String password, @Nullable String subdomain,
@@ -109,7 +109,7 @@ public interface OAuth2TokenService {
 	 * 		set to true disables the token cache for this request.
 	 * @return the OAuth2AccessToken
 	 * @throws OAuth2ServiceException
-	 * 		in case of an error during the http request.
+	 * 		if the subdomain is invalid or an error occurs while preparing or sending the token request.
 	 */
 	OAuth2TokenResponse retrieveAccessTokenViaJwtBearerTokenGrant(URI tokenEndpointUri,
 			ClientIdentity clientIdentity, String token, @Nullable String subdomain,

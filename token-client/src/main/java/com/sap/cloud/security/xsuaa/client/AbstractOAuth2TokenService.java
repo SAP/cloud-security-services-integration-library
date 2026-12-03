@@ -316,8 +316,14 @@ public abstract class AbstractOAuth2TokenService implements OAuth2TokenService, 
       @Nullable final String subdomain,
       final boolean disableCacheForRequest)
       throws OAuth2ServiceException {
-    URI tokenEndpointUriWithSubdomainReplaced =
-        UriUtil.replaceSubdomain(tokenEndpointUri, subdomain);
+    final URI tokenEndpointUriWithSubdomainReplaced;
+    try {
+      tokenEndpointUriWithSubdomainReplaced = UriUtil.replaceSubdomain(tokenEndpointUri, subdomain);
+    } catch (IllegalArgumentException e) {
+      OAuth2ServiceException exception = new OAuth2ServiceException(e.getMessage());
+      exception.initCause(e);
+      throw exception;
+    }
     if (isCacheDisabled() || disableCacheForRequest) {
       return requestAccessToken(tokenEndpointUriWithSubdomainReplaced, headers, additionalParameters);
     }
