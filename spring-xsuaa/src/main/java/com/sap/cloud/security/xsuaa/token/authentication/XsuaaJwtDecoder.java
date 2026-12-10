@@ -25,6 +25,7 @@ import org.springframework.util.Assert;
 import org.springframework.web.client.RestOperations;
 
 import javax.annotation.Nullable;
+import java.net.URI;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.ProviderException;
@@ -34,22 +35,26 @@ import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.sap.cloud.security.xsuaa.token.TokenClaims.CLAIM_JKU;
 import static com.sap.cloud.security.xsuaa.token.TokenClaims.CLAIM_KID;
 import static org.springframework.util.StringUtils.hasText;
 
 public class XsuaaJwtDecoder implements JwtDecoder {
-	List<XsuaaJkuFactory> jkuFactories = new ArrayList<>() {
-		{
-			try {
-				ServiceLoader.load(XsuaaJkuFactory.class).forEach(this::add);
-				logger.debug("loaded XsuaaJkuFactory service providers: {}", this);
-			} catch (Exception | ServiceConfigurationError e) {
-				logger.warn("Unexpected failure while loading XsuaaJkuFactory service providers: {}", e.getMessage());
-			}
+	final List<XsuaaJkuFactory> jkuFactories = loadJkuFactories();
+	private final AtomicBoolean loggedJkuFactoryDecision = new AtomicBoolean();
+
+	private static List<XsuaaJkuFactory> loadJkuFactories() {
+		List<XsuaaJkuFactory> factories = new ArrayList<>();
+		try {
+			ServiceLoader.load(XsuaaJkuFactory.class).forEach(factories::add);
+			logger.debug("loaded XsuaaJkuFactory service providers: {}", factories);
+		} catch (Exception | ServiceConfigurationError e) {
+			logger.warn("Unexpected failure while loading XsuaaJkuFactory service providers: {}", e.getMessage());
 		}
-	};
+		return Collections.unmodifiableList(factories);
+	}
 
 	private static final Logger logger = LoggerFactory.getLogger(XsuaaJwtDecoder.class);
 	private final XsuaaServiceConfiguration xsuaaServiceConfiguration;
@@ -153,19 +158,71 @@ public class XsuaaJwtDecoder implements JwtDecoder {
 
 	private Jwt verifyToken(String token, String kid, String uaaDomain, String zid) {
 		String jku;
-		if (jkuFactories.isEmpty()) {
-			jku = composeJku(uaaDomain, zid);
-		} else {
-			logger.info("Loaded custom JKU factory");
+		if (!jkuFactories.isEmpty() && isUnportedLocalhostDomain(uaaDomain)) {
+			if (loggedJkuFactoryDecision.compareAndSet(false, true)) {
+				logger.debug(
+						"Using XsuaaJkuFactory {} on uaadomain '{}' for backward-compatibility with java-security-test.",
+						jkuFactories.get(0).getClass().getName(), uaaDomain);
+			}
 			try {
 				jku = jkuFactories.get(0).create(token);
+				if (!isLocalhostHttpUrl(jku)) {
+					throw new IllegalArgumentException("JKU is not trusted because it does not target localhost.");
+				}
 			} catch (IllegalArgumentException | ProviderException | ProviderNotFoundException e) {
 				throw new BadJwtException("JKU validation failed: " + e.getMessage());
 			}
+		} else {
+			if (!jkuFactories.isEmpty() && !isLocalhostConfigured(uaaDomain)
+					&& loggedJkuFactoryDecision.compareAndSet(false, true)) {
+				logger.warn(
+						"Ignoring XsuaaJkuFactory service provider(s) because configured uaadomain does not target localhost. "
+								+ "Ensure test dependencies such as java-security-test are not on the production runtime classpath.");
+			}
+			jku = composeJku(uaaDomain, zid);
 		}
 
-			return verifyWithKey(token, jku, kid);
+		return verifyWithKey(token, jku, kid);
+	}
 
+	static boolean isUnportedLocalhostDomain(String uaaDomain) {
+		if (!hasText(uaaDomain)) {
+			return false;
+		}
+		URI uri = toLocalhostUri(uaaDomain, true);
+		return uri != null
+				&& uri.getPort() == -1
+				&& (uri.getRawPath() == null || uri.getRawPath().isEmpty())
+				&& uri.getRawQuery() == null;
+	}
+
+	static boolean isLocalhostHttpUrl(String jku) {
+		return hasText(jku) && toLocalhostUri(jku, false) != null;
+	}
+
+	private static boolean isLocalhostConfigured(String uaaDomain) {
+		return hasText(uaaDomain) && toLocalhostUri(uaaDomain, true) != null;
+	}
+
+	private static URI toLocalhostUri(String rawValue, boolean allowMissingScheme) {
+		boolean startsWithHttp = rawValue.regionMatches(true, 0, "http://", 0, 7)
+				|| rawValue.regionMatches(true, 0, "https://", 0, 8);
+		if (!startsWithHttp && !allowMissingScheme) {
+			return null;
+		}
+		try {
+			URI candidate = URI.create(startsWithHttp ? rawValue : "http://" + rawValue);
+			String host = candidate.getHost();
+			if (("http".equalsIgnoreCase(candidate.getScheme()) || "https".equalsIgnoreCase(candidate.getScheme()))
+					&& candidate.getRawUserInfo() == null
+					&& candidate.getRawFragment() == null
+					&& ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host))) {
+				return candidate;
+			}
+		} catch (IllegalArgumentException e) {
+			// not a valid URI
+		}
+		return null;
 	}
 
 	private void validateJwksParameters(String kid, String uaadomain) {

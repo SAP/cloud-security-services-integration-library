@@ -13,7 +13,13 @@ import java.net.URI;
 import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
 import java.security.spec.InvalidKeySpecException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.ServiceConfigurationError;
+import java.util.ServiceLoader;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.sap.cloud.security.config.ServiceConstants.XSUAA.UAA_DOMAIN;
 import static com.sap.cloud.security.token.validation.validators.JsonWebKeyConstants.KEY_ID_VALUE_LEGACY;
@@ -26,28 +32,29 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 	public static final Logger LOGGER = LoggerFactory.getLogger(XsuaaJwtSignatureValidator.class);
 
 	/*
-	 * The following list of factories brings backward-compatibility for test
-	 * credentials in consumer applications written before 2.17.0 that are used to
-	 * validate java-security-test tokens. This is necessary to construct the
-	 * correct JKU when 'localhost' without port is defined as uaadomain in the
-	 * service credentials. Implementations of this interface absolutely MUST NOT be
-	 * supplied outside test scope and MUST NOT be used for any other purpose to
-	 * preserve application security.
+	 * Provides backward-compatibility for test credentials in consumer applications
+	 * where 'localhost' without a port is configured as uaadomain. Providers are
+	 * only consulted when uaadomain targets localhost or 127.0.0.1 without a port,
+	 * and the returned JKU must itself be a strict localhost URL.
 	 */
-	List<XsuaaJkuFactory> jkuFactories = new ArrayList<>() {
-		{
-			try {
-				ServiceLoader.load(XsuaaJkuFactory.class).forEach(this::add);
-				LOGGER.debug("loaded XsuaaJkuFactory service providers: {}", this);
-			} catch (Exception | ServiceConfigurationError e) {
-				LOGGER.warn("Unexpected failure while loading XsuaaJkuFactory service providers: {}", e.getMessage());
-			}
-		}
-	};
+	final List<XsuaaJkuFactory> jkuFactories;
+	private final AtomicBoolean loggedJkuFactoryDecision = new AtomicBoolean();
 
 	XsuaaJwtSignatureValidator(OAuth2ServiceConfiguration configuration, OAuth2TokenKeyServiceWithCache tokenKeyService,
 			OidcConfigurationServiceWithCache oidcConfigurationService) {
 		super(configuration, tokenKeyService, oidcConfigurationService);
+		this.jkuFactories = loadJkuFactories();
+	}
+
+	private static List<XsuaaJkuFactory> loadJkuFactories() {
+		List<XsuaaJkuFactory> factories = new ArrayList<>();
+		try {
+			ServiceLoader.load(XsuaaJkuFactory.class).forEach(factories::add);
+			LOGGER.debug("loaded XsuaaJkuFactory service providers: {}", factories);
+		} catch (Exception | ServiceConfigurationError e) {
+			LOGGER.warn("Unexpected failure while loading XsuaaJkuFactory service providers: {}", e.getMessage());
+		}
+		return Collections.unmodifiableList(factories);
 	}
 
 	@Override
@@ -95,22 +102,88 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 		}
 
 		String zidQueryParam = composeZidQueryParameter(token);
-
-		String jwksUri;
-		if (jkuFactories.isEmpty()) {
-			jwksUri = configuration.isLegacyMode()
-					? configuration.getUrl() + "/token_keys"
-					: configuration.getProperty(UAA_DOMAIN) + "/token_keys" + zidQueryParam;
-		} else {
-			LOGGER.info("Loaded custom JKU factory");
-			jwksUri = jkuFactories.get(0).create(token.getTokenValue());
-		}
+		String jwksUri = resolveJwksUri(token, zidQueryParam);
 
 		URI uri = URI.create(jwksUri);
 		uri = uri.isAbsolute() ? uri : URI.create("https://" + jwksUri);
 		Map<String, String> params = Collections.singletonMap(HttpHeaders.X_ZID, token.getAppTid());
 		return tokenKeyService.getPublicKey(new OAuth2TokenKeyServiceWithCache.KeyParameters(algorithm, keyId, uri),
 				params);
+	}
+
+	private String resolveJwksUri(Token token, String zidQueryParam) {
+		if (configuration.isLegacyMode()) {
+			return configuration.getUrl() + "/token_keys";
+		}
+		String uaaDomain = configuration.getProperty(UAA_DOMAIN);
+		if (!jkuFactories.isEmpty()) {
+			if (isUnportedLocalhostDomain(uaaDomain)) {
+				if (loggedJkuFactoryDecision.compareAndSet(false, true)) {
+					LOGGER.debug(
+							"Using XsuaaJkuFactory {} on uaadomain '{}' for backward-compatibility with java-security-test.",
+							jkuFactories.get(0).getClass().getName(), uaaDomain);
+				}
+				String jwksUri = jkuFactories.get(0).create(token.getTokenValue());
+				if (!isLocalhostUrl(jwksUri)) {
+					throw new IllegalArgumentException("JKU is not trusted because it does not target localhost.");
+				}
+				return jwksUri;
+			}
+			if (!isLocalhostDomainOrUrl(uaaDomain) && loggedJkuFactoryDecision.compareAndSet(false, true)) {
+				LOGGER.warn(
+						"Ignoring XsuaaJkuFactory service provider(s) because configured uaadomain does not target localhost. "
+								+ "Ensure test dependencies such as java-security-test are not on the production runtime classpath.");
+			}
+		}
+		if (uaaDomain == null || uaaDomain.isBlank()) {
+			throw new IllegalArgumentException(
+					"XSUAA service configuration does not provide mandatory " + UAA_DOMAIN + " property.");
+		}
+		return uaaDomain + "/token_keys" + zidQueryParam;
+	}
+
+	static boolean isUnportedLocalhostDomain(String uaaDomain) {
+		if (uaaDomain == null || uaaDomain.isBlank()) {
+			return false;
+		}
+		String candidate = hasHttpScheme(uaaDomain) ? uaaDomain : "http://" + uaaDomain;
+		URI uri = parseLocalhostUri(candidate);
+		return uri != null
+				&& uri.getPort() == -1
+				&& (uri.getRawPath() == null || uri.getRawPath().isEmpty())
+				&& uri.getRawQuery() == null;
+	}
+
+	static boolean isLocalhostUrl(String value) {
+		return value != null && hasHttpScheme(value) && parseLocalhostUri(value) != null;
+	}
+
+	private static boolean isLocalhostDomainOrUrl(String uaaDomain) {
+		if (uaaDomain == null || uaaDomain.isBlank()) {
+			return false;
+		}
+		String candidate = hasHttpScheme(uaaDomain) ? uaaDomain : "http://" + uaaDomain;
+		return parseLocalhostUri(candidate) != null;
+	}
+
+	private static boolean hasHttpScheme(String value) {
+		return value.regionMatches(true, 0, "http://", 0, 7)
+				|| value.regionMatches(true, 0, "https://", 0, 8);
+	}
+
+	private static URI parseLocalhostUri(String value) {
+		try {
+			URI uri = URI.create(value);
+			if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+					&& uri.getRawUserInfo() == null
+					&& uri.getRawFragment() == null
+					&& ("localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost()))) {
+				return uri;
+			}
+		} catch (IllegalArgumentException e) {
+			// invalid URI
+		}
+		return null;
 	}
 
 	private String composeZidQueryParameter(Token token) {

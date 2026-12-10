@@ -126,4 +126,45 @@ public class XsuaaJwtDecoderTest {
 				.hasMessageContaining("Cannot verify with online token key, kid, uaadomain is null");
 	}
 
+	@Test
+	public void decode_withNonLocalhostUaaDomain_ignoresJkuFactoryAndUsesConfiguredDomain() {
+		XsuaaServiceConfiguration config = Mockito.mock(XsuaaServiceConfiguration.class);
+		Mockito.when(config.getUaaDomain()).thenReturn("authentication.eu10.hana.ondemand.com");
+		Mockito.when(config.getClientId()).thenReturn("sb-clientId!t0815");
+		RestOperations restTemplate = Mockito.mock(RestOperations.class);
+		Mockito.when(restTemplate.exchange(any(), eq(String.class))).thenReturn(ResponseEntity.ok().body(jwks));
+
+		final JwtDecoder cut = new XsuaaJwtDecoderBuilder(config)
+				.withRestOperations(restTemplate)
+				.build();
+
+		assertThat(cut.decode(rsaToken).getClaimAsString(TokenClaims.CLAIM_CLIENT_ID)).isEqualTo("sb-clientId!t0815");
+		Mockito.verify(restTemplate, times(1)).exchange(
+				Mockito.argThat(req -> "https://authentication.eu10.hana.ondemand.com/token_keys"
+						.equals(req.getUrl().toString())),
+				eq(String.class));
+	}
+
+	@Test
+	public void decode_withLocalhostUaaDomain_rejectsSubstringBypassJku() {
+		XsuaaServiceConfiguration config = Mockito.mock(XsuaaServiceConfiguration.class);
+		Mockito.when(config.getUaaDomain()).thenReturn("localhost");
+		Mockito.when(config.getClientId()).thenReturn("sb-clientId!t0815");
+		RestOperations restTemplate = Mockito.mock(RestOperations.class);
+
+		final JwtDecoder cut = new XsuaaJwtDecoderBuilder(config)
+				.withRestOperations(restTemplate)
+				.build();
+
+		String maliciousHeader = java.util.Base64.getUrlEncoder().withoutPadding()
+				.encodeToString("{\"jku\":\"https://localhost.evil.com/token_keys\",\"kid\":\"default-kid\",\"alg\":\"RS256\"}"
+						.getBytes(StandardCharsets.UTF_8));
+		String[] sections = rsaToken.split("\\.");
+		String forgedToken = maliciousHeader + "." + sections[1] + "." + sections[2];
+
+		assertThatThrownBy(() -> cut.decode(forgedToken)).isInstanceOf(JwtException.class)
+				.hasMessageContaining("does not target localhost");
+		Mockito.verifyNoInteractions(restTemplate);
+	}
+
 }

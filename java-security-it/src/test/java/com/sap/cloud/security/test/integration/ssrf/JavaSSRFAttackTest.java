@@ -55,7 +55,9 @@ class JavaSSRFAttackTest {
 	@ParameterizedTest
 	@CsvSource({
 			"http://localhost:4242/token_keys,											true",
-			"http://malicious.ondemand.com@localhost:4242/token_keys,					true"
+			"http://malicious.ondemand.com@localhost:4242/token_keys,					true",
+			"https://malicious.ondemand.com/token_keys?x=localhost,						false",
+			"https://localhost.malicious.ondemand.com/token_keys,						false"
 	})
 	void maliciousPartOfJwksIsNotUsedToObtainToken(String jwksUrl, boolean isValid)
 			throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
