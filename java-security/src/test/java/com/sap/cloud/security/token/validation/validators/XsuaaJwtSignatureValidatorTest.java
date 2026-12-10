@@ -161,6 +161,25 @@ public class XsuaaJwtSignatureValidatorTest {
 		}
 	}
 
+	@Test
+	public void localhostDomainChecksAreStrict() {
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://localhost"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("https://localhost"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("127.0.0.1"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://127.0.0.1"), is(true));
+
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://localhost:8080"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost:8080"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost.evil.com"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://localhost.evil.com"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost/token_keys"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("authentication.eu10.hana.ondemand.com"),
+				is(false));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain(null), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain(" "), is(false));
+	}
+
 	public static class UntrustedJkuFactory implements XsuaaJkuFactory {
 		private static final String JWKS = "https://attacker.example.invalid/jwks?marker=localhost";
 		private static final AtomicInteger calls = new AtomicInteger();

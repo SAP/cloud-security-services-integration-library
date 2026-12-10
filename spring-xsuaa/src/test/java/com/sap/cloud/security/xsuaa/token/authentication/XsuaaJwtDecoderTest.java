@@ -167,4 +167,24 @@ public class XsuaaJwtDecoderTest {
 		Mockito.verifyNoInteractions(restTemplate);
 	}
 
+	@Test
+	public void localhostChecksAreStrict() {
+		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("localhost")).isTrue();
+		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("http://localhost")).isTrue();
+		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("127.0.0.1")).isTrue();
+		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("localhost:8080")).isFalse();
+		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("localhost.evil.com")).isFalse();
+		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("authentication.eu10.hana.ondemand.com")).isFalse();
+		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain(null)).isFalse();
+
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl("http://localhost:1234/token_keys")).isTrue();
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl("https://127.0.0.1/token_keys?zid=test")).isTrue();
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl("localhost/token_keys")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl("https://localhost.evil.com/token_keys")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl("https://evil.com/token_keys?x=localhost")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl("https://localhost@evil.com/token_keys")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl("http://localhost#fragment")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostUrl(null)).isFalse();
+	}
+
 }

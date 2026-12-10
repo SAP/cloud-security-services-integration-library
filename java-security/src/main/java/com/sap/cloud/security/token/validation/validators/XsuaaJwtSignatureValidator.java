@@ -35,7 +35,9 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 	 * Provides backward-compatibility for test credentials in consumer applications
 	 * where 'localhost' without a port is configured as uaadomain. Providers are
 	 * only consulted when uaadomain targets localhost or 127.0.0.1 without a port,
-	 * and the returned JKU must itself be a strict localhost URL.
+	 * and the returned JKU must itself be a strict localhost URL. Implementations of
+	 * this interface absolutely MUST NOT be supplied outside test scope and MUST NOT
+	 * be used for any other purpose to preserve application security.
 	 */
 	final List<XsuaaJkuFactory> jkuFactories;
 	private final AtomicBoolean loggedJkuFactoryDecision = new AtomicBoolean();

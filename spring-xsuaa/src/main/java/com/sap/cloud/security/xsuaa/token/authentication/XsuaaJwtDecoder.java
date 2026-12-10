@@ -42,6 +42,14 @@ import static com.sap.cloud.security.xsuaa.token.TokenClaims.CLAIM_KID;
 import static org.springframework.util.StringUtils.hasText;
 
 public class XsuaaJwtDecoder implements JwtDecoder {
+	/*
+	 * Provides backward-compatibility for test credentials in consumer applications
+	 * where 'localhost' without a port is configured as uaadomain. Providers are
+	 * only consulted when uaadomain targets localhost or 127.0.0.1 without a port,
+	 * and the returned JKU must itself be a strict localhost URL. Implementations of
+	 * this interface absolutely MUST NOT be supplied outside test scope and MUST NOT
+	 * be used for any other purpose to preserve application security.
+	 */
 	final List<XsuaaJkuFactory> jkuFactories = loadJkuFactories();
 	private final AtomicBoolean loggedJkuFactoryDecision = new AtomicBoolean();
 
@@ -166,14 +174,14 @@ public class XsuaaJwtDecoder implements JwtDecoder {
 			}
 			try {
 				jku = jkuFactories.get(0).create(token);
-				if (!isLocalhostHttpUrl(jku)) {
+				if (!isLocalhostUrl(jku)) {
 					throw new IllegalArgumentException("JKU is not trusted because it does not target localhost.");
 				}
 			} catch (IllegalArgumentException | ProviderException | ProviderNotFoundException e) {
 				throw new BadJwtException("JKU validation failed: " + e.getMessage());
 			}
 		} else {
-			if (!jkuFactories.isEmpty() && !isLocalhostConfigured(uaaDomain)
+			if (!jkuFactories.isEmpty() && !isLocalhostDomainOrUrl(uaaDomain)
 					&& loggedJkuFactoryDecision.compareAndSet(false, true)) {
 				logger.warn(
 						"Ignoring XsuaaJkuFactory service provider(s) because configured uaadomain does not target localhost. "
@@ -189,38 +197,42 @@ public class XsuaaJwtDecoder implements JwtDecoder {
 		if (!hasText(uaaDomain)) {
 			return false;
 		}
-		URI uri = toLocalhostUri(uaaDomain, true);
+		String candidate = hasHttpScheme(uaaDomain) ? uaaDomain : "http://" + uaaDomain;
+		URI uri = parseLocalhostUri(candidate);
 		return uri != null
 				&& uri.getPort() == -1
 				&& (uri.getRawPath() == null || uri.getRawPath().isEmpty())
 				&& uri.getRawQuery() == null;
 	}
 
-	static boolean isLocalhostHttpUrl(String jku) {
-		return hasText(jku) && toLocalhostUri(jku, false) != null;
+	static boolean isLocalhostUrl(String value) {
+		return hasText(value) && hasHttpScheme(value) && parseLocalhostUri(value) != null;
 	}
 
-	private static boolean isLocalhostConfigured(String uaaDomain) {
-		return hasText(uaaDomain) && toLocalhostUri(uaaDomain, true) != null;
-	}
-
-	private static URI toLocalhostUri(String rawValue, boolean allowMissingScheme) {
-		boolean startsWithHttp = rawValue.regionMatches(true, 0, "http://", 0, 7)
-				|| rawValue.regionMatches(true, 0, "https://", 0, 8);
-		if (!startsWithHttp && !allowMissingScheme) {
-			return null;
+	private static boolean isLocalhostDomainOrUrl(String uaaDomain) {
+		if (!hasText(uaaDomain)) {
+			return false;
 		}
+		String candidate = hasHttpScheme(uaaDomain) ? uaaDomain : "http://" + uaaDomain;
+		return parseLocalhostUri(candidate) != null;
+	}
+
+	private static boolean hasHttpScheme(String value) {
+		return value.regionMatches(true, 0, "http://", 0, 7)
+				|| value.regionMatches(true, 0, "https://", 0, 8);
+	}
+
+	private static URI parseLocalhostUri(String value) {
 		try {
-			URI candidate = URI.create(startsWithHttp ? rawValue : "http://" + rawValue);
-			String host = candidate.getHost();
-			if (("http".equalsIgnoreCase(candidate.getScheme()) || "https".equalsIgnoreCase(candidate.getScheme()))
-					&& candidate.getRawUserInfo() == null
-					&& candidate.getRawFragment() == null
-					&& ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host))) {
-				return candidate;
+			URI uri = URI.create(value);
+			if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+					&& uri.getRawUserInfo() == null
+					&& uri.getRawFragment() == null
+					&& ("localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost()))) {
+				return uri;
 			}
 		} catch (IllegalArgumentException e) {
-			// not a valid URI
+			// invalid URI
 		}
 		return null;
 	}
