@@ -16,7 +16,7 @@ public class XsuaaLocalhostJkuFactory implements XsuaaJkuFactory {
 		Token token = Token.create(jwt);
 		String tokenJku = (String) token.getHeaders().get(TokenHeader.JWKS_URL);
 
-		if (tokenJku.contains("localhost") || tokenJku.contains("127.0.0.1")) {
+		if (LocalhostUrlValidator.isLocalhostUrl(tokenJku)) {
 			return tokenJku;
 		}
 

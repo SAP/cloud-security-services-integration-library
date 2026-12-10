@@ -1,6 +1,12 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+- Harden localhost test hooks in XSUAA and IAS token validation
+  - Only consult `XsuaaJkuFactory` providers when the configured XSUAA `uaadomain` explicitly targets `localhost` or `127.0.0.1` without a port, matching the `TestIssuerValidator` gate; ignore and warn when providers are present alongside a missing or non-localhost `uaadomain`
+  - Restrict `XsuaaLocalhostJkuFactory`, `LocalhostIssuerValidator`, and `XsuaaJwtSignatureValidator` localhost JKU resolution to parsed HTTP(S) URLs with exact `localhost` or `127.0.0.1` hosts
+
 ## 4.3.1
 
 - Retry token, token-key, and OIDC-discovery requests on network errors (token-client, token-client-spring, token-client-spring-3)
