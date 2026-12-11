@@ -213,10 +213,6 @@ Common issues and solutions:
 | Exchange returns 401              | IAS binding missing `xsuaa-cross-consumption`  | Add parameter to IAS service binding             |
 
 ## Installation
-> This branch uses the public Spring Boot 3.5.16 / Spring Framework 6.2.19 /
-> Spring Security 6.5.11 baseline from Maven Central. See
-> [dependency update notes and remaining constraints](docs/DependencySecurityUpdates.md).
-
 The SAP Cloud Security Services Integration is published to maven central: https://search.maven.org/search?q=com.sap.cloud.security and is available as a Maven dependency. Add the following BOM to your dependency management in your `pom.xml`:
 ```xml
 <dependencyManagement>
