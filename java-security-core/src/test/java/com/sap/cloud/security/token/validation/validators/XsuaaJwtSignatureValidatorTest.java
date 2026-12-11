@@ -131,21 +131,21 @@ public class XsuaaJwtSignatureValidatorTest {
 
 	@Test
 	public void localhostDomainChecksAreStrict() {
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost")).isTrue();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://localhost")).isTrue();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("https://localhost")).isTrue();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("127.0.0.1")).isTrue();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://127.0.0.1")).isTrue();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost")).isTrue();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://localhost")).isTrue();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("https://localhost")).isTrue();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("127.0.0.1")).isTrue();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://127.0.0.1")).isTrue();
 
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://localhost:8080")).isFalse();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost:8080")).isFalse();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost.evil.com")).isFalse();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("http://localhost.evil.com")).isFalse();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("localhost/token_keys")).isFalse();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain("authentication.eu10.hana.ondemand.com"))
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://localhost:8080")).isFalse();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost:8080")).isFalse();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost.evil.com")).isFalse();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://localhost.evil.com")).isFalse();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost/token_keys")).isFalse();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("authentication.eu10.hana.ondemand.com"))
 				.isFalse();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain(null)).isFalse();
-		assertThat(XsuaaJwtSignatureValidator.isUnportedLocalhostDomain(" ")).isFalse();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort(null)).isFalse();
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort(" ")).isFalse();
 	}
 
 	@Test

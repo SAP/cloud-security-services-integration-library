@@ -121,7 +121,7 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 		}
 		String uaaDomain = configuration.getProperty(UAA_DOMAIN);
 		if (!jkuFactories.isEmpty()) {
-			if (isUnportedLocalhostDomain(uaaDomain)) {
+			if (isLocalhostDomainWithoutPort(uaaDomain)) {
 				if (loggedJkuFactoryDecision.compareAndSet(false, true)) {
 					LOGGER.debug(
 							"Using XsuaaJkuFactory {} on uaadomain '{}' for backward-compatibility with java-security-test.",
@@ -146,7 +146,7 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 		return uaaDomain + "/token_keys" + zidQueryParam;
 	}
 
-	static boolean isUnportedLocalhostDomain(String uaaDomain) {
+	static boolean isLocalhostDomainWithoutPort(String uaaDomain) {
 		if (uaaDomain == null || uaaDomain.isBlank()) {
 			return false;
 		}
