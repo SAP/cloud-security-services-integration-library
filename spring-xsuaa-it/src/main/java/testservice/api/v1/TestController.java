@@ -89,7 +89,8 @@ public class TestController {
 		azMape.put("c", "d");
 
 		XsuaaTokenFlows tokenFlows = new XsuaaTokenFlows(new XsuaaOAuth2TokenService(new RestTemplate()),
-				new XsuaaDefaultEndpoints(serviceConfiguration), new ClientCredentials("c1", "s1"));
+				new XsuaaDefaultEndpoints(serviceConfiguration, serviceConfiguration.getUaaDomain()),
+				new ClientCredentials("c1", "s1"));
 		ClientCredentialsTokenFlow ccTokenFlow = tokenFlows.clientCredentialsTokenFlow().attributes(azMape)
 				.subdomain(token.getSubdomain());
 
