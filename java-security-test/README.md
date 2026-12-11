@@ -36,6 +36,10 @@ It is pre-configured with a security filter that only accepts valid tokens. Furt
 ## Setup
 
 ### Maven Dependencies
+
+> **Test scope only:** Do not package this artifact in production applications or include it
+> on their runtime classpath.
+
 ```xml
 <dependency>
     <groupId>com.sap.cloud.security</groupId>

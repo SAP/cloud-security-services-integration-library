@@ -25,6 +25,7 @@ import org.springframework.util.Assert;
 import org.springframework.web.client.RestOperations;
 
 import javax.annotation.Nullable;
+import java.net.URI;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.ProviderException;
@@ -34,22 +35,34 @@ import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.sap.cloud.security.xsuaa.token.TokenClaims.CLAIM_JKU;
 import static com.sap.cloud.security.xsuaa.token.TokenClaims.CLAIM_KID;
 import static org.springframework.util.StringUtils.hasText;
 
 public class XsuaaJwtDecoder implements JwtDecoder {
-	List<XsuaaJkuFactory> jkuFactories = new ArrayList<>() {
-		{
-			try {
-				ServiceLoader.load(XsuaaJkuFactory.class).forEach(this::add);
-				logger.debug("loaded XsuaaJkuFactory service providers: {}", this);
-			} catch (Exception | ServiceConfigurationError e) {
-				logger.warn("Unexpected failure while loading XsuaaJkuFactory service providers: {}", e.getMessage());
-			}
+	/*
+	 * Provides backward-compatibility for test credentials in consumer applications
+	 * where 'localhost' without a port is configured as uaadomain. Providers are
+	 * only consulted when uaadomain targets localhost or 127.0.0.1 without a port,
+	 * and the returned JKU must itself be a strict localhost URL. Implementations of
+	 * this interface absolutely MUST NOT be supplied outside test scope and MUST NOT
+	 * be used for any other purpose to preserve application security.
+	 */
+	final List<XsuaaJkuFactory> jkuFactories = loadJkuFactories();
+	private final AtomicBoolean loggedJkuFactoryDecision = new AtomicBoolean();
+
+	private static List<XsuaaJkuFactory> loadJkuFactories() {
+		List<XsuaaJkuFactory> factories = new ArrayList<>();
+		try {
+			ServiceLoader.load(XsuaaJkuFactory.class).forEach(factories::add);
+			logger.debug("loaded XsuaaJkuFactory service providers: {}", factories);
+		} catch (Exception | ServiceConfigurationError e) {
+			logger.warn("Unexpected failure while loading XsuaaJkuFactory service providers: {}", e.getMessage());
 		}
-	};
+		return Collections.unmodifiableList(factories);
+	}
 
 	private static final Logger logger = LoggerFactory.getLogger(XsuaaJwtDecoder.class);
 	private final XsuaaServiceConfiguration xsuaaServiceConfiguration;
@@ -153,19 +166,75 @@ public class XsuaaJwtDecoder implements JwtDecoder {
 
 	private Jwt verifyToken(String token, String kid, String uaaDomain, String zid) {
 		String jku;
-		if (jkuFactories.isEmpty()) {
-			jku = composeJku(uaaDomain, zid);
-		} else {
-			logger.info("Loaded custom JKU factory");
+		if (!jkuFactories.isEmpty() && isLocalhostDomainWithoutPort(uaaDomain)) {
+			if (loggedJkuFactoryDecision.compareAndSet(false, true)) {
+				logger.debug(
+						"Using XsuaaJkuFactory {} on uaadomain '{}' for backward-compatibility with java-security-test.",
+						jkuFactories.get(0).getClass().getName(), uaaDomain);
+			}
 			try {
 				jku = jkuFactories.get(0).create(token);
+				if (!isLocalhostUrl(jku)) {
+					throw new IllegalArgumentException("JKU is not trusted because it does not target localhost.");
+				}
 			} catch (IllegalArgumentException | ProviderException | ProviderNotFoundException e) {
 				throw new BadJwtException("JKU validation failed: " + e.getMessage());
 			}
+		} else {
+			if (!jkuFactories.isEmpty() && !isLocalhostDomainOrUrl(uaaDomain)
+					&& loggedJkuFactoryDecision.compareAndSet(false, true)) {
+				logger.warn(
+						"Ignoring XsuaaJkuFactory service provider(s) because configured uaadomain does not target localhost. "
+								+ "Ensure test dependencies such as java-security-test are not on the production runtime classpath.");
+			}
+			jku = composeJku(uaaDomain, zid);
 		}
 
-			return verifyWithKey(token, jku, kid);
+		return verifyWithKey(token, jku, kid);
+	}
 
+	static boolean isLocalhostDomainWithoutPort(String uaaDomain) {
+		if (!hasText(uaaDomain)) {
+			return false;
+		}
+		String candidate = hasHttpScheme(uaaDomain) ? uaaDomain : "http://" + uaaDomain;
+		URI uri = parseLocalhostUri(candidate);
+		return uri != null
+				&& uri.getPort() == -1
+				&& (uri.getRawPath() == null || uri.getRawPath().isEmpty())
+				&& uri.getRawQuery() == null;
+	}
+
+	static boolean isLocalhostUrl(String value) {
+		return hasText(value) && hasHttpScheme(value) && parseLocalhostUri(value) != null;
+	}
+
+	private static boolean isLocalhostDomainOrUrl(String uaaDomain) {
+		if (!hasText(uaaDomain)) {
+			return false;
+		}
+		String candidate = hasHttpScheme(uaaDomain) ? uaaDomain : "http://" + uaaDomain;
+		return parseLocalhostUri(candidate) != null;
+	}
+
+	private static boolean hasHttpScheme(String value) {
+		return value.regionMatches(true, 0, "http://", 0, 7)
+				|| value.regionMatches(true, 0, "https://", 0, 8);
+	}
+
+	private static URI parseLocalhostUri(String value) {
+		try {
+			URI uri = URI.create(value);
+			if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+					&& uri.getRawUserInfo() == null
+					&& uri.getRawFragment() == null
+					&& ("localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost()))) {
+				return uri;
+			}
+		} catch (IllegalArgumentException e) {
+			// invalid URI
+		}
+		return null;
 	}
 
 	private void validateJwksParameters(String kid, String uaadomain) {

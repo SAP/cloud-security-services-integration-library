@@ -5,6 +5,7 @@ import com.nimbusds.jwt.JWTParser;
 import com.sap.cloud.security.token.TokenHeader;
 import com.sap.cloud.security.token.validation.XsuaaJkuFactory;
 
+import java.net.URI;
 import java.text.ParseException;
 
 public class XsuaaLocalhostJkuFactory implements XsuaaJkuFactory {
@@ -19,10 +20,25 @@ public class XsuaaLocalhostJkuFactory implements XsuaaJkuFactory {
 			throw new RuntimeException(e);
 		}
 
-		if (tokenJku == null || tokenJku.contains("localhost") || tokenJku.contains("127.0.0.1")) {
+		if (isLocalhostUrl(tokenJku)) {
 			return tokenJku;
 		}
 
 		throw new IllegalArgumentException("JKU is not trusted because it does not target localhost.");
+	}
+
+	private static boolean isLocalhostUrl(String value) {
+		if (value == null) {
+			return false;
+		}
+		try {
+			URI uri = URI.create(value);
+			return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+					&& uri.getRawUserInfo() == null
+					&& uri.getRawFragment() == null
+					&& ("localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost()));
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
 	}
 }

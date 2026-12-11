@@ -11,3 +11,4 @@ sap:
             xsuaa:
                 clientid: sb-clientId!t0815
                 xsappname: xsapp!t0815
+                uaadomain: localhost
