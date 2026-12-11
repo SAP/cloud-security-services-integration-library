@@ -59,25 +59,10 @@
 		<sap.cloud.env.servicebinding.version>0.31.0</sap.cloud.env.servicebinding.version>
 		<apache.httpclient5.version>5.6.6</apache.httpclient5.version>
 		<apache.httpclient.version>4.5.14</apache.httpclient.version>
-		<!-- Security fixes not yet supplied by the Spring Boot 3 BOM. -->
+		<!-- Targeted overrides for dependencies used by tests and provided HTTP clients. -->
 		<apache.httpcore5.version>5.5.1</apache.httpcore5.version>
-		<activemq.version>6.4.0</activemq.version>
-		<artemis.version>2.57.0</artemis.version>
-		<bouncycastle.version>1.87</bouncycastle.version>
-		<commons.lang3.version>3.22.0</commons.lang3.version>
-		<hazelcast.version>5.7.0</hazelcast.version>
 		<logback.version>1.6.8</logback.version>
-		<mariadb.version>3.5.11</mariadb.version>
-		<opentelemetry.version>1.68.0</opentelemetry.version>
-		<r2dbc.mariadb.version>1.4.2</r2dbc.mariadb.version>
-		<rabbitmq.version>5.38.0</rabbitmq.version>
 		<tomcat.version>10.1.63</tomcat.version>
-		<!-- Retain public security updates independently of the last OSS Boot 3 BOM. -->
-		<jackson2.version>2.23.0</jackson2.version>
-		<netty.version>4.1.142.Final</netty.version>
-		<postgresql.version>42.7.15</postgresql.version>
-		<freemarker.version>2.3.35</freemarker.version>
-		<undertow.version>2.3.27.Final</undertow.version>
 		<caffeine.version>3.3.1</caffeine.version>
 		<commons.io.version>2.22.0</commons.io.version>
 		<jakarta.servlet.api.version>6.1.0</jakarta.servlet.api.version>
@@ -125,53 +110,11 @@
 			</dependency>
 			<!-- spring -->
 			<!-- BOMs -->
-			<!-- Import patched families before Boot so its older defaults do not win. -->
+			<!-- Keep the Mockito test modules aligned independently of Boot's BOM. -->
 			<dependency>
 				<groupId>org.mockito</groupId>
 				<artifactId>mockito-bom</artifactId>
 				<version>${mockito.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>com.fasterxml.jackson</groupId>
-				<artifactId>jackson-bom</artifactId>
-				<version>${jackson2.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>io.netty</groupId>
-				<artifactId>netty-bom</artifactId>
-				<version>${netty.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.activemq</groupId>
-				<artifactId>activemq-bom</artifactId>
-				<version>${activemq.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.artemis</groupId>
-				<artifactId>artemis-bom</artifactId>
-				<version>${artemis.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.logging.log4j</groupId>
-				<artifactId>log4j-bom</artifactId>
-				<version>${log4j2.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>io.opentelemetry</groupId>
-				<artifactId>opentelemetry-bom</artifactId>
-				<version>${opentelemetry.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
@@ -306,41 +249,6 @@
 			</dependency>
 			<!-- other -->
 			<dependency>
-				<groupId>org.postgresql</groupId>
-				<artifactId>postgresql</artifactId>
-				<version>${postgresql.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.freemarker</groupId>
-				<artifactId>freemarker</artifactId>
-				<version>${freemarker.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>io.undertow</groupId>
-				<artifactId>undertow-core</artifactId>
-				<version>${undertow.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>io.undertow</groupId>
-				<artifactId>undertow-servlet</artifactId>
-				<version>${undertow.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>io.undertow</groupId>
-				<artifactId>undertow-websockets-jsr</artifactId>
-				<version>${undertow.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.commons</groupId>
-				<artifactId>commons-lang3</artifactId>
-				<version>${commons.lang3.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.hazelcast</groupId>
-				<artifactId>hazelcast</artifactId>
-				<version>${hazelcast.version}</version>
-			</dependency>
-			<dependency>
 				<groupId>org.apache.httpcomponents.core5</groupId>
 				<artifactId>httpcore5</artifactId>
 				<version>${apache.httpcore5.version}</version>
@@ -349,26 +257,6 @@
 				<groupId>org.apache.httpcomponents.core5</groupId>
 				<artifactId>httpcore5-h2</artifactId>
 				<version>${apache.httpcore5.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.httpcomponents.core5</groupId>
-				<artifactId>httpcore5-reactive</artifactId>
-				<version>${apache.httpcore5.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.mariadb.jdbc</groupId>
-				<artifactId>mariadb-java-client</artifactId>
-				<version>${mariadb.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.mariadb</groupId>
-				<artifactId>r2dbc-mariadb</artifactId>
-				<version>${r2dbc.mariadb.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.rabbitmq</groupId>
-				<artifactId>amqp-client</artifactId>
-				<version>${rabbitmq.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>ch.qos.logback</groupId>
@@ -394,21 +282,6 @@
 				<groupId>org.apache.tomcat.embed</groupId>
 				<artifactId>tomcat-embed-websocket</artifactId>
 				<version>${tomcat.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.bouncycastle</groupId>
-				<artifactId>bcpkix-jdk18on</artifactId>
-				<version>${bouncycastle.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.bouncycastle</groupId>
-				<artifactId>bcprov-jdk18on</artifactId>
-				<version>${bouncycastle.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.bouncycastle</groupId>
-				<artifactId>bcutil-jdk18on</artifactId>
-				<version>${bouncycastle.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.json</groupId>
