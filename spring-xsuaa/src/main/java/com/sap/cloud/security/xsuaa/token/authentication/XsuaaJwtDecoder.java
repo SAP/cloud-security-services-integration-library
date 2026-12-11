@@ -166,7 +166,7 @@ public class XsuaaJwtDecoder implements JwtDecoder {
 
 	private Jwt verifyToken(String token, String kid, String uaaDomain, String zid) {
 		String jku;
-		if (!jkuFactories.isEmpty() && isUnportedLocalhostDomain(uaaDomain)) {
+		if (!jkuFactories.isEmpty() && isLocalhostDomainWithoutPort(uaaDomain)) {
 			if (loggedJkuFactoryDecision.compareAndSet(false, true)) {
 				logger.debug(
 						"Using XsuaaJkuFactory {} on uaadomain '{}' for backward-compatibility with java-security-test.",
@@ -193,7 +193,7 @@ public class XsuaaJwtDecoder implements JwtDecoder {
 		return verifyWithKey(token, jku, kid);
 	}
 
-	static boolean isUnportedLocalhostDomain(String uaaDomain) {
+	static boolean isLocalhostDomainWithoutPort(String uaaDomain) {
 		if (!hasText(uaaDomain)) {
 			return false;
 		}

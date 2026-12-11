@@ -169,13 +169,13 @@ public class XsuaaJwtDecoderTest {
 
 	@Test
 	public void localhostChecksAreStrict() {
-		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("localhost")).isTrue();
-		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("http://localhost")).isTrue();
-		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("127.0.0.1")).isTrue();
-		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("localhost:8080")).isFalse();
-		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("localhost.evil.com")).isFalse();
-		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain("authentication.eu10.hana.ondemand.com")).isFalse();
-		assertThat(XsuaaJwtDecoder.isUnportedLocalhostDomain(null)).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostDomainWithoutPort("localhost")).isTrue();
+		assertThat(XsuaaJwtDecoder.isLocalhostDomainWithoutPort("http://localhost")).isTrue();
+		assertThat(XsuaaJwtDecoder.isLocalhostDomainWithoutPort("127.0.0.1")).isTrue();
+		assertThat(XsuaaJwtDecoder.isLocalhostDomainWithoutPort("localhost:8080")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostDomainWithoutPort("localhost.evil.com")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostDomainWithoutPort("authentication.eu10.hana.ondemand.com")).isFalse();
+		assertThat(XsuaaJwtDecoder.isLocalhostDomainWithoutPort(null)).isFalse();
 
 		assertThat(XsuaaJwtDecoder.isLocalhostUrl("http://localhost:1234/token_keys")).isTrue();
 		assertThat(XsuaaJwtDecoder.isLocalhostUrl("https://127.0.0.1/token_keys?zid=test")).isTrue();
