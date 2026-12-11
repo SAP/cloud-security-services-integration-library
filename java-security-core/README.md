@@ -67,6 +67,13 @@ This is exactly what `HybridTokenAuthenticator` does internally in the `java-sec
 module; with `java-security-core` you drive the same validators directly and extract the
 Authorization header yourself from your (javax) servlet request.
 
+## XSUAA verification-key endpoint
+
+XSUAA signing keys are retrieved from the endpoint derived from the service configuration
+(`uaadomain`, or the configured service URL in legacy mode). Localhost `XsuaaJkuFactory`
+test providers are only consulted when `uaadomain` explicitly targets `localhost` or
+`127.0.0.1` without a port, and the resulting JKU must itself be a strict localhost URL.
+
 ## Building your own Authenticator
 
 The ready-made `*TokenAuthenticator` classes in `java-security` are thin wrappers around the

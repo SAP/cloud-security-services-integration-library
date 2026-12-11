@@ -93,8 +93,12 @@ class TestControllerXsuaaTest {
 	void acceptsOnlyLocalhostJku(SecurityTestContext securityTest) throws Exception {
 		Token jwt = securityTest.getPreconfiguredJwtGenerator().withLocalScopes("Read")
 				.withHeaderParameter(TokenHeader.JWKS_URL, "https://auth.google.com").createToken();
+		Token substringBypassJwt = securityTest.getPreconfiguredJwtGenerator().withLocalScopes("Read")
+				.withHeaderParameter(TokenHeader.JWKS_URL, "https://localhost.evil.com/token_keys").createToken();
 
 		mvc.perform(get("/sayHello").with(bearerToken(jwt.getTokenValue()))).andExpect(status().isUnauthorized());
+		mvc.perform(get("/sayHello").with(bearerToken(substringBypassJwt.getTokenValue())))
+				.andExpect(status().isUnauthorized());
 	}
 }
 
