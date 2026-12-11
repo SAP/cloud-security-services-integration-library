@@ -29,14 +29,9 @@ updates:
       - "NiklasHerrmann21"
     open-pull-requests-limit: 10
 
-    # Keep both Spring generations intact: a 6.x legacy-module property must
-    # never be replaced by 7.x while updating the main branch's 7.x baseline.
+    # Only minor and patch upgrades; in particular, never cross Spring generations.
     ignore:
-      - dependency-name: "org.springframework.boot:*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "org.springframework:*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "org.springframework.security:*"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
@@ -64,17 +59,9 @@ updates:
         update-types:
           - "minor"
           - "patch"
-    # main-3.x intentionally stays on Spring Boot 3 / Spring Framework 6 /
-    # Spring Security 6 / JUnit 5. Block all major-version bumps for these so
-    # Dependabot stops opening ungrouped major PRs (e.g. Spring Boot 4) here.
+    # Keep all existing dependency majors, including Spring Boot 3 and JUnit 5.
     ignore:
-      - dependency-name: "org.springframework.boot:*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "org.springframework:*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "org.springframework.security:*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "org.junit.jupiter:*"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     reviewers:
       - "kuntzed"
