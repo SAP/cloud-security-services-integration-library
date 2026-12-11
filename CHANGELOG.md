@@ -1,6 +1,13 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+- Harden localhost test hooks in XSUAA and IAS token validation
+  - Only consult `XsuaaJkuFactory` providers in `XsuaaJwtSignatureValidator` and `XsuaaJwtDecoder` when the configured XSUAA `uaadomain` explicitly targets `localhost` or `127.0.0.1` without a port, analogous to the `localhost` trusted-domain gate of `TestIssuerValidator`; ignore and warn when providers are present alongside a missing or non-localhost `uaadomain`
+  - Restrict `XsuaaLocalhostJkuFactory`, `LocalhostIssuerValidator`, `XsuaaJwtSignatureValidator`, and `XsuaaJwtDecoder` localhost JKU resolution to parsed HTTP(S) URLs with exact `localhost` or `127.0.0.1` hosts
+  - **Test setups:** configurations that relied on `java-security-test` without an XSUAA `uaadomain` must now set `uaadomain: localhost` (e.g. `SecurityTest.DEFAULT_UAA_DOMAIN`); otherwise signature validation fails because `uaadomain` is missing. Legacy-mode configurations and `uaadomain` values with a port now always use the configured endpoint instead of the token's `jku` header. Setups based on `SecurityTest` or `XsuaaExtension` are not affected.
+
 ## 3.7.7
 
 ### Dependency upgrades

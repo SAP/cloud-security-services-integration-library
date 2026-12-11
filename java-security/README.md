@@ -52,6 +52,7 @@ Since it requires the Tomcat 10 runtime, it needs to be deployed using the [SAP 
     - [OAuth2ServiceServiceConfiguration Usage](#oauth2serviceserviceconfiguration-usage)
     - [JwtValidatorBuilder usage](#jwtvalidatorbuilder-usage)
     - [Token keys(JWKs) cache](#token-keys--jwks--cache)
+    - [XSUAA verification-key endpoint](#xsuaa-verification-key-endpoint)
     - [Validation listener usage](#validationlistener-usage)
     - [ProofOfPossession validation](#proofofpossession-validation)
 3. [Test Utilities](#test-utilities)
@@ -291,6 +292,14 @@ CacheConfiguration customCacheConfiguration = new CacheConfiguration(){
 	    }
 };
 ```
+
+### XSUAA verification-key endpoint
+
+XSUAA signing keys are retrieved from the endpoint derived from the service configuration
+(`uaadomain`, or the configured service URL in legacy mode). Localhost `XsuaaJkuFactory`
+test providers are only consulted when `uaadomain` explicitly targets `localhost` or
+`127.0.0.1` without a port, and the resulting JKU must itself be a strict localhost URL.
+The same applies to `XsuaaJwtDecoder` in `spring-xsuaa`.
 
 ### `ValidationListener` usage
 You can add validation listener to the validators, which will be invoked whenever a token is validated. 

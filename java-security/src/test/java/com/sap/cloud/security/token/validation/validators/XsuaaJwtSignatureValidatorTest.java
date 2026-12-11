@@ -10,27 +10,41 @@ import com.sap.cloud.security.config.Service;
 import com.sap.cloud.security.token.Token;
 import com.sap.cloud.security.token.XsuaaToken;
 import com.sap.cloud.security.token.validation.ValidationResult;
+import com.sap.cloud.security.token.validation.XsuaaJkuFactory;
 import com.sap.cloud.security.xsuaa.client.OAuth2ServiceException;
 import com.sap.cloud.security.xsuaa.client.OAuth2TokenKeyService;
 import com.sap.cloud.security.xsuaa.client.OidcConfigurationService;
 import com.sap.cloud.security.xsuaa.http.HttpHeaders;
 import org.apache.commons.io.IOUtils;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
+import java.util.ServiceLoader;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.sap.cloud.security.config.ServiceConstants.XSUAA.UAA_DOMAIN;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 public class XsuaaJwtSignatureValidatorTest {
+	@Rule
+	public TemporaryFolder temporaryFolder = new TemporaryFolder();
+
 	private Token xsuaaToken;
 	private Token xsuaaTokenSignedWithVerificationKey; // signed with verificationkey (from configuration)
 
@@ -70,6 +84,111 @@ public class XsuaaJwtSignatureValidatorTest {
 				OAuth2TokenKeyServiceWithCache.getInstance().withTokenKeyService(tokenKeyServiceMock),
 				OidcConfigurationServiceWithCache.getInstance()
 						.withOidcConfigurationService(Mockito.mock(OidcConfigurationService.class)));
+	}
+
+	@Test
+	public void classpathProviderCannotOverrideConfiguredTrustAnchor() throws Exception {
+		Path directory = temporaryFolder.newFolder().toPath();
+		Path descriptor = directory.resolve("META-INF/services/" + XsuaaJkuFactory.class.getName());
+		Files.createDirectories(descriptor.getParent());
+		Files.writeString(descriptor, UntrustedJkuFactory.class.getName());
+		UntrustedJkuFactory.calls.set(0);
+		when(tokenKeyServiceMock.retrieveTokenKeys(eq(URI.create(UntrustedJkuFactory.JWKS)), anyMap()))
+				.thenReturn(IOUtils.resourceToString("/jsonWebTokenKeys.json", UTF_8));
+
+		ClassLoader previous = Thread.currentThread().getContextClassLoader();
+		try (URLClassLoader loader = new URLClassLoader(new URL[] { directory.toUri().toURL() }, previous)) {
+			Thread.currentThread().setContextClassLoader(loader);
+			assertThat(ServiceLoader.load(XsuaaJkuFactory.class).iterator().hasNext(), is(true));
+			JwtSignatureValidator validator = new XsuaaJwtSignatureValidator(mockConfiguration,
+					OAuth2TokenKeyServiceWithCache.getInstance().withTokenKeyService(tokenKeyServiceMock),
+					OidcConfigurationServiceWithCache.getInstance()
+							.withOidcConfigurationService(Mockito.mock(OidcConfigurationService.class)));
+			assertThat(validator.validate(xsuaaToken).isValid(), is(true));
+			assertThat(UntrustedJkuFactory.calls.get(), is(0));
+		} finally {
+			Thread.currentThread().setContextClassLoader(previous);
+		}
+	}
+
+	@Test
+	public void localhostProviderOutputMustStillTargetLocalhost() throws Exception {
+		Path directory = temporaryFolder.newFolder().toPath();
+		Path descriptor = directory.resolve("META-INF/services/" + XsuaaJkuFactory.class.getName());
+		Files.createDirectories(descriptor.getParent());
+		Files.writeString(descriptor, UntrustedJkuFactory.class.getName());
+		UntrustedJkuFactory.calls.set(0);
+		when(mockConfiguration.getProperty(UAA_DOMAIN)).thenReturn("localhost");
+
+		ClassLoader previous = Thread.currentThread().getContextClassLoader();
+		try (URLClassLoader loader = new URLClassLoader(new URL[] { directory.toUri().toURL() }, previous)) {
+			Thread.currentThread().setContextClassLoader(loader);
+			JwtSignatureValidator validator = new XsuaaJwtSignatureValidator(mockConfiguration,
+					OAuth2TokenKeyServiceWithCache.getInstance().withTokenKeyService(tokenKeyServiceMock),
+					OidcConfigurationServiceWithCache.getInstance()
+							.withOidcConfigurationService(Mockito.mock(OidcConfigurationService.class)));
+			ValidationResult result = validator.validate(xsuaaToken);
+			assertThat(result.isErroneous(), is(true));
+			assertThat(result.getErrorDescription(), containsString("does not target localhost"));
+			assertThat(UntrustedJkuFactory.calls.get(), is(1));
+		} finally {
+			Thread.currentThread().setContextClassLoader(previous);
+		}
+	}
+
+	@Test
+	public void missingUaaDomainDoesNotActivateProviderAndFailsClosed() throws Exception {
+		Path directory = temporaryFolder.newFolder().toPath();
+		Path descriptor = directory.resolve("META-INF/services/" + XsuaaJkuFactory.class.getName());
+		Files.createDirectories(descriptor.getParent());
+		Files.writeString(descriptor, UntrustedJkuFactory.class.getName());
+		UntrustedJkuFactory.calls.set(0);
+		when(mockConfiguration.getProperty(UAA_DOMAIN)).thenReturn(null);
+
+		ClassLoader previous = Thread.currentThread().getContextClassLoader();
+		try (URLClassLoader loader = new URLClassLoader(new URL[] { directory.toUri().toURL() }, previous)) {
+			Thread.currentThread().setContextClassLoader(loader);
+			JwtSignatureValidator validator = new XsuaaJwtSignatureValidator(mockConfiguration,
+					OAuth2TokenKeyServiceWithCache.getInstance().withTokenKeyService(tokenKeyServiceMock),
+					OidcConfigurationServiceWithCache.getInstance()
+							.withOidcConfigurationService(Mockito.mock(OidcConfigurationService.class)));
+			ValidationResult result = validator.validate(xsuaaToken);
+			assertThat(result.isErroneous(), is(true));
+			assertThat(result.getErrorDescription(), containsString("mandatory uaadomain"));
+			assertThat(UntrustedJkuFactory.calls.get(), is(0));
+		} finally {
+			Thread.currentThread().setContextClassLoader(previous);
+		}
+	}
+
+	@Test
+	public void localhostDomainChecksAreStrict() {
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://localhost"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("https://localhost"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("127.0.0.1"), is(true));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://127.0.0.1"), is(true));
+
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://localhost:8080"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost:8080"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost.evil.com"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("http://localhost.evil.com"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("localhost/token_keys"), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort("authentication.eu10.hana.ondemand.com"),
+				is(false));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort(null), is(false));
+		assertThat(XsuaaJwtSignatureValidator.isLocalhostDomainWithoutPort(" "), is(false));
+	}
+
+	public static class UntrustedJkuFactory implements XsuaaJkuFactory {
+		private static final String JWKS = "https://attacker.example.invalid/jwks?marker=localhost";
+		private static final AtomicInteger calls = new AtomicInteger();
+
+		@Override
+		public String create(String token) {
+			calls.incrementAndGet();
+			return JWKS;
+		}
 	}
 
 	@Test
