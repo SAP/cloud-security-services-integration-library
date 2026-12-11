@@ -65,21 +65,9 @@
 		<org.json.version>20260814</org.json.version>
 		<sap.cloud.env.servicebinding.version>0.31.0</sap.cloud.env.servicebinding.version>
 		<apache.httpclient.version>4.5.14</apache.httpclient.version>
-		<!-- Security fixes shared with the Spring Boot 3 compatibility modules. -->
-		<apache.httpclient5.version>5.6.6</apache.httpclient5.version>
-		<apache.httpcore5.version>5.5.1</apache.httpcore5.version>
-		<activemq.version>6.4.0</activemq.version>
-		<artemis.version>2.57.0</artemis.version>
-		<commons.lang3.version>3.22.0</commons.lang3.version>
-		<hazelcast.version>5.7.0</hazelcast.version>
+		<!-- Targeted overrides for dependencies used by the Spring module tests. -->
 		<logback.version>1.6.8</logback.version>
-		<mariadb.version>3.5.11</mariadb.version>
-		<opentelemetry.version>1.68.0</opentelemetry.version>
-		<r2dbc.mariadb.version>1.4.2</r2dbc.mariadb.version>
-		<rabbitmq.version>5.38.0</rabbitmq.version>
 		<tomcat.version>11.0.30</tomcat.version>
-		<!-- Preserve the existing MySQL major; Boot's new calendar version is 26.x. -->
-		<mysql.version>9.7.0</mysql.version>
 		<caffeine.version>3.3.1</caffeine.version>
 		<commons.io.version>2.22.0</commons.io.version>
 		<jakarta.servlet.api.version>6.1.0</jakarta.servlet.api.version>
@@ -126,39 +114,11 @@
 			</dependency>
 			<!-- spring -->
 			<!-- BOMs -->
-			<!-- Import patched families before Boot, including its legacy-module overrides. -->
+			<!-- Keep the Mockito test modules aligned independently of Boot's BOM. -->
 			<dependency>
 				<groupId>org.mockito</groupId>
 				<artifactId>mockito-bom</artifactId>
 				<version>${mockito.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.activemq</groupId>
-				<artifactId>activemq-bom</artifactId>
-				<version>${activemq.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.artemis</groupId>
-				<artifactId>artemis-bom</artifactId>
-				<version>${artemis.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.logging.log4j</groupId>
-				<artifactId>log4j-bom</artifactId>
-				<version>${log4j2.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>io.opentelemetry</groupId>
-				<artifactId>opentelemetry-bom</artifactId>
-				<version>${opentelemetry.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
@@ -282,51 +242,6 @@
 			</dependency>
 			<!-- other -->
 			<dependency>
-				<groupId>org.apache.commons</groupId>
-				<artifactId>commons-lang3</artifactId>
-				<version>${commons.lang3.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.hazelcast</groupId>
-				<artifactId>hazelcast</artifactId>
-				<version>${hazelcast.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.httpcomponents.client5</groupId>
-				<artifactId>httpclient5</artifactId>
-				<version>${apache.httpclient5.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.httpcomponents.core5</groupId>
-				<artifactId>httpcore5</artifactId>
-				<version>${apache.httpcore5.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.httpcomponents.core5</groupId>
-				<artifactId>httpcore5-h2</artifactId>
-				<version>${apache.httpcore5.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.apache.httpcomponents.core5</groupId>
-				<artifactId>httpcore5-reactive</artifactId>
-				<version>${apache.httpcore5.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.mariadb.jdbc</groupId>
-				<artifactId>mariadb-java-client</artifactId>
-				<version>${mariadb.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.mariadb</groupId>
-				<artifactId>r2dbc-mariadb</artifactId>
-				<version>${r2dbc.mariadb.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.rabbitmq</groupId>
-				<artifactId>amqp-client</artifactId>
-				<version>${rabbitmq.version}</version>
-			</dependency>
-			<dependency>
 				<groupId>ch.qos.logback</groupId>
 				<artifactId>logback-classic</artifactId>
 				<version>${logback.version}</version>
@@ -350,11 +265,6 @@
 				<groupId>org.apache.tomcat.embed</groupId>
 				<artifactId>tomcat-embed-websocket</artifactId>
 				<version>${tomcat.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.mysql</groupId>
-				<artifactId>mysql-connector-j</artifactId>
-				<version>${mysql.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.json</groupId>
