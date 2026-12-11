@@ -1,12 +1,31 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## 3.7.8
 
-- Harden localhost test hooks in XSUAA and IAS token validation
-  - Only consult `XsuaaJkuFactory` providers in `XsuaaJwtSignatureValidator` and `XsuaaJwtDecoder` when the configured XSUAA `uaadomain` explicitly targets `localhost` or `127.0.0.1` without a port, analogous to the `localhost` trusted-domain gate of `TestIssuerValidator`; ignore and warn when providers are present alongside a missing or non-localhost `uaadomain`
-  - Restrict `XsuaaLocalhostJkuFactory`, `LocalhostIssuerValidator`, `XsuaaJwtSignatureValidator`, and `XsuaaJwtDecoder` localhost JKU resolution to parsed HTTP(S) URLs with exact `localhost` or `127.0.0.1` hosts
-  - **Test setups:** configurations that relied on `java-security-test` without an XSUAA `uaadomain` must now set `uaadomain: localhost` (e.g. `SecurityTest.DEFAULT_UAA_DOMAIN`); otherwise signature validation fails because `uaadomain` is missing. Legacy-mode configurations and `uaadomain` values with a port now always use the configured endpoint instead of the token's `jku` header. Setups based on `SecurityTest` or `XsuaaExtension` are not affected.
+- Hardening of tenant subdomain handling in token flows (token-client)
+  - Tenant subdomains passed to the token flows or to `OAuth2TokenService` must now be a single DNS label (RFC 1123: 1–63 ASCII letters, digits or hyphens, no leading or trailing hyphen). Other values are rejected with an `OAuth2ServiceException` or `TokenFlowException` before a token request is sent.
+  - `null`, empty and blank subdomains keep the existing behavior and use the configured token endpoint unchanged.
+- Hardening of localhost test support in XSUAA and IAS token validation (java-security, spring-xsuaa, java-security-test)
+  - `XsuaaJkuFactory` providers are only used when the configured XSUAA `uaadomain` is `localhost` or `127.0.0.1` (without port); otherwise they are ignored and a warning is logged.
+  - Localhost JKU handling now requires well-formed HTTP(S) URLs with an exact `localhost` or `127.0.0.1` host.
+  - **Test setups:** configurations that use `java-security-test` without an XSUAA `uaadomain` must now set `uaadomain: localhost` (e.g. `SecurityTest.DEFAULT_UAA_DOMAIN`). Setups based on `SecurityTest` or `XsuaaExtension` are not affected.
+
+### Dependency upgrades
+
+Maintenance update to the latest patch/minor releases within the current major lines (no major upgrades; Spring Boot remains on 3.5.16):
+
+- Bump `org.eclipse.jetty` from 12.1.14 to 12.1.16
+- Bump `io.projectreactor` from 3.8.7 to 3.9.0
+- Bump `org.apache.httpcomponents.client5:httpclient5` from 5.6.5 to 5.6.6 and manage `httpcore5` at 5.5.1
+- Bump `com.github.ben-manes.caffeine:caffeine` from 3.3.0 to 3.3.1
+- Bump `org.junit.jupiter` from 5.14.4 to 5.14.5
+- Bump `org.mockito` from 5.24.0 to 5.25.0
+- Bump `ch.qos.logback` (test scope) from 1.6.5 to 1.6.8 and manage Tomcat embed (test scope) at 10.1.63
+- `spring-xsuaa-test` now uses Bouncy Castle `bcpkix-jdk18on` 1.87
+- Bump `maven-surefire-plugin` from 3.5.6 to 3.6.1
+- Bump `org.jacoco:jacoco-maven-plugin` from 0.8.15 to 0.8.16
+- Bump `central-publishing-maven-plugin` from 0.11.0 to 0.12.0
 
 ## 3.7.7
 
