@@ -62,7 +62,7 @@
 		<!-- Targeted overrides for dependencies used by tests and provided HTTP clients. -->
 		<apache.httpcore5.version>5.5.1</apache.httpcore5.version>
 		<logback.version>1.6.8</logback.version>
-		<tomcat.version>10.1.63</tomcat.version>
+		<tomcat.version>11.0.30</tomcat.version>
 		<caffeine.version>3.3.1</caffeine.version>
 		<commons.io.version>2.22.0</commons.io.version>
 		<jakarta.servlet.api.version>6.1.0</jakarta.servlet.api.version>
