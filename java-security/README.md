@@ -70,7 +70,7 @@ Since it requires the Tomcat 10 runtime, it needs to be deployed using the [SAP 
 <dependency>
     <groupId>com.sap.cloud.security</groupId>
     <artifactId>java-security</artifactId>
-    <version>3.7.8</version>
+    <version>3.7.9</version>
 </dependency>
 <dependency>
     <groupId>org.apache.httpcomponents</groupId>
@@ -391,6 +391,8 @@ When you like to test/debug your secured application rest API locally (offline) 
 - For Xsuaa under `xsuaa/credentials` for jwt validation
   - `"uaadomain" : "localhost"`
   - `"verificationkey" : "<public key your jwt token is signed with>"`
+
+    The `verificationkey` is only used as a fallback if the JWKS cannot be retrieved, e.g. because no identity service is reachable offline. If the JWKS is retrieved but does not contain the key referenced by the token's `kid` header, or the token has no `kid` header, validation fails without fallback.
 - For Identity service under `identity/credentials`
   - `"domains": "localhost"`
 

@@ -6,6 +6,7 @@
 package com.sap.cloud.security.xsuaa.token.authentication;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.nimbusds.jose.proc.BadJOSEException;
 import com.nimbusds.jwt.JWT;
 import com.nimbusds.jwt.JWTParser;
 import com.sap.cloud.security.config.ServiceConstants;
@@ -136,14 +137,23 @@ public class XsuaaJwtDecoder implements JwtDecoder {
 	}
 
 	private Jwt verifyToken(JWT jwt) {
+		String kid = null;
+		String uaaDomain = null;
 		try {
-			String kid = tokenInfoExtractor.getKid(jwt);
-			String uaaDomain = tokenInfoExtractor.getUaaDomain(jwt);
+			kid = tokenInfoExtractor.getKid(jwt);
+			uaaDomain = tokenInfoExtractor.getUaaDomain(jwt);
 			validateJwksParameters(kid, uaaDomain);
 
 			return verifyToken(jwt.getParsedString(), kid, uaaDomain, getZid(jwt));
 		} catch (JwtException e) {
 			logger.error(e.getMessage());
+			// Without kid, or if the retrieved JWKS rejects the key, never fall back to the static key.
+			if (uaaDomain != null && (kid == null || e.getCause() instanceof BadJOSEException)) {
+				throw e;
+			}
+			if (uaaDomain != null && hasText(xsuaaServiceConfiguration.getVerificationKey())) {
+				logger.warn("Falling back to verificationkey of service credentials for token signature validation.");
+			}
 			return tryToVerifyWithVerificationKey(jwt.getParsedString(), e);
 		}
 	}
