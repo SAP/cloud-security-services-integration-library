@@ -28,6 +28,12 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.util.Base64;
 import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -222,7 +228,8 @@ public class XsuaaJwtSignatureValidatorTest {
 	}
 
 	@Test
-	public void generatedToken_SignatureMatchesVerificationkey() {
+	public void legacyMode_SignatureMatchesVerificationkey() throws IOException {
+		useLegacyModeWithUnavailableJwks();
 		when(mockConfiguration.hasProperty("verificationkey")).thenReturn(true);
 		when(mockConfiguration.getProperty("verificationkey")).thenReturn(
 				"""
@@ -239,7 +246,8 @@ public class XsuaaJwtSignatureValidatorTest {
 	}
 
 	@Test
-	public void validationFails_whenVerificationKeyIsInvalid() {
+	public void validationFails_whenVerificationKeyIsInvalid() throws IOException {
+		useLegacyModeWithoutMatchingKey();
 		when(mockConfiguration.hasProperty("verificationkey")).thenReturn(true);
 		when(mockConfiguration.getProperty("verificationkey")).thenReturn("INVALIDKEY");
 
@@ -249,7 +257,8 @@ public class XsuaaJwtSignatureValidatorTest {
 	}
 
 	@Test
-	public void validationFails_whenSignatureOfGeneratedTokenDoesNotMatchVerificationkey() {
+	public void validationFails_whenSignatureOfGeneratedTokenDoesNotMatchVerificationkey() throws IOException {
+		useLegacyModeWithUnavailableJwks();
 		when(mockConfiguration.hasProperty("verificationkey")).thenReturn(true);
 		when(mockConfiguration.getProperty("verificationkey")).thenReturn(
 				"-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm1QaZzMjtEfHdimrHP3/2Yr+1z685eiOUlwybRVG9i8wsgOUh+PUGuQL8hgulLZWXU5MbwBLTECAEMQbcRTNVTolkq4i67EP6JesHJIFADbK1Ni0KuMcPuiyOLvDKiDEMnYG1XP3X3WCNfsCVT9YoU+lWIrZr/ZsIvQri8jczr4RkynbTBsPaAOygPUlipqDrpadMO1momNCbea/o6GPn38LxEw609ItfgDGhL6f/yVid5pFzZQWb+9l6mCuJww0hnhO6gt6Rv98OWDty9G0frWAPyEfuIW9B+mR/3vGhyU9IbbWpvFXiy9RVbbsM538TCjd5JF2dJvxy24addC4oQIDAQAB-----END PUBLIC KEY-----");
@@ -259,6 +268,90 @@ public class XsuaaJwtSignatureValidatorTest {
 		assertThat(result.getErrorDescription()).contains("Signature of Jwt Token is not valid");
 		assertThat(result.getErrorDescription())
 				.contains("(Signature: CetA62rQSNRj93S9mqaHrKJyzONKeEKcEJ9O5wObRD_");
+	}
+
+	@Test
+	public void keyNotInJwks_doesNotFallBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		configureVerificationKey(keyPair.getPublic());
+
+		ValidationResult result = cut.validate(signedToken(keyPair, "unknown-key-id"));
+
+		assertThat(result.isErroneous()).isTrue();
+		assertThat(result.getErrorDescription()).contains("Key with kid unknown-key-id not found in JWKS");
+	}
+
+	@Test
+	public void missingKid_doesNotFallBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		configureVerificationKey(keyPair.getPublic());
+
+		ValidationResult result = cut.validate(signedToken(keyPair, null));
+
+		assertThat(result.isErroneous()).isTrue();
+		assertThat(result.getErrorDescription()).contains("does not contain the mandatory kid header");
+	}
+
+	@Test
+	public void jwksUnavailable_fallsBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		configureVerificationKey(keyPair.getPublic());
+		when(tokenKeyServiceMock
+				.retrieveTokenKeys(
+						URI.create("https://authentication.stagingaws.hanavlab.ondemand.com/token_keys?zid=uaa"),
+						Map.of(HttpHeaders.X_ZID, "uaa")))
+				.thenThrow(new OAuth2ServiceException("Error retrieving token keys"));
+
+		assertThat(cut.validate(signedToken(keyPair, "unknown-key-id")).isValid()).isTrue();
+	}
+
+	@Test
+	public void legacyMode_keyNotInJwks_fallsBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		configureVerificationKey(keyPair.getPublic());
+		useLegacyModeWithoutMatchingKey();
+
+		assertThat(cut.validate(signedToken(keyPair, null)).isValid()).isTrue();
+	}
+
+	private void useLegacyModeWithUnavailableJwks() throws IOException {
+		when(mockConfiguration.isLegacyMode()).thenReturn(true);
+		when(mockConfiguration.getUrl()).thenReturn(URI.create("https://legacy.example.org"));
+		when(tokenKeyServiceMock.retrieveTokenKeys(eq(URI.create("https://legacy.example.org/token_keys")), anyMap()))
+				.thenThrow(new OAuth2ServiceException("Error retrieving token keys"));
+	}
+
+	private void useLegacyModeWithoutMatchingKey() throws IOException {
+		when(mockConfiguration.isLegacyMode()).thenReturn(true);
+		when(mockConfiguration.getUrl()).thenReturn(URI.create("https://legacy.example.org"));
+		when(tokenKeyServiceMock.retrieveTokenKeys(eq(URI.create("https://legacy.example.org/token_keys")), anyMap()))
+				.thenReturn(IOUtils.resourceToString("/jsonWebTokenKeys.json", UTF_8)
+						.replace("legacy-token-key", "other-key-id"));
+	}
+
+	private void configureVerificationKey(PublicKey publicKey) {
+		when(mockConfiguration.hasProperty("verificationkey")).thenReturn(true);
+		when(mockConfiguration.getProperty("verificationkey")).thenReturn("-----BEGIN PUBLIC KEY-----\n"
+				+ Base64.getMimeEncoder(64, "\n".getBytes(UTF_8)).encodeToString(publicKey.getEncoded())
+				+ "\n-----END PUBLIC KEY-----");
+	}
+
+	private static KeyPair generateKeyPair() throws NoSuchAlgorithmException {
+		KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+		generator.initialize(2048);
+		return generator.generateKeyPair();
+	}
+
+	private static Token signedToken(KeyPair keyPair, String kid) throws Exception {
+		Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+		String header = kid == null ? "{\"alg\":\"RS256\"}" : "{\"alg\":\"RS256\",\"kid\":\"" + kid + "\"}";
+		String payload = "{\"zid\":\"uaa\",\"app_tid\":\"uaa\",\"cid\":\"sb-clientId!t0815\"}";
+		String signingInput = encoder.encodeToString(header.getBytes(UTF_8)) + "."
+				+ encoder.encodeToString(payload.getBytes(UTF_8));
+		Signature signature = Signature.getInstance("SHA256withRSA");
+		signature.initSign(keyPair.getPrivate());
+		signature.update(signingInput.getBytes(UTF_8));
+		return new XsuaaToken(signingInput + "." + encoder.encodeToString(signature.sign()));
 	}
 
 }

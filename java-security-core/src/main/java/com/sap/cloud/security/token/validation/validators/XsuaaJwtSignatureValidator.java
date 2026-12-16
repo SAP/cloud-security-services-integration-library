@@ -62,6 +62,11 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 	@Override
 	protected PublicKey getPublicKey(Token token, JwtSignatureAlgorithm algorithm)
 			throws OAuth2ServiceException, InvalidKeySpecException, NoSuchAlgorithmException {
+		if (!configuration.isLegacyMode() && token.getHeaderParameterAsString(KID_PARAMETER_NAME) == null) {
+			throw new IllegalArgumentException(
+					"Token does not contain the mandatory " + KID_PARAMETER_NAME + " header.");
+		}
+
 		PublicKey key = null;
 
 		try {
@@ -70,9 +75,17 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 				| IllegalArgumentException e) {
 			if (!configuration.isLegacyMode()) {
 				LOGGER.error("Error fetching public key from XSUAA service: {}", e.getMessage());
+				// The JWKS was retrieved but does not contain the key: never fall back to the static key.
+				if (e instanceof JwksKeyNotFoundException) {
+					throw e;
+				}
 			}
 			if (!configuration.hasProperty(ServiceConstants.XSUAA.VERIFICATION_KEY)) {
 				throw e;
+			}
+			if (!configuration.isLegacyMode()) {
+				LOGGER.warn("Falling back to {} property of service credentials for token signature validation.",
+						ServiceConstants.XSUAA.VERIFICATION_KEY);
 			}
 
 			String fallbackKey = configuration.getProperty(ServiceConstants.XSUAA.VERIFICATION_KEY);
@@ -97,10 +110,6 @@ class XsuaaJwtSignatureValidator extends JwtSignatureValidator {
 			throws OAuth2ServiceException, InvalidKeySpecException, NoSuchAlgorithmException {
 		String keyId = configuration.isLegacyMode() ? KEY_ID_VALUE_LEGACY
 				: token.getHeaderParameterAsString(KID_PARAMETER_NAME);
-		if (keyId == null) {
-			throw new IllegalArgumentException(
-					"Token does not contain the mandatory " + KID_PARAMETER_NAME + " header.");
-		}
 
 		String zidQueryParam = composeZidQueryParameter(token);
 		String jwksUri = resolveJwksUri(token, zidQueryParam);

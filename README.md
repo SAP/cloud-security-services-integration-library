@@ -132,7 +132,7 @@ If your application uses Spring Boot 3.x and you cannot immediately upgrade to S
 <dependency>
     <groupId>com.sap.cloud.security</groupId>
     <artifactId>resourceserver-security-spring-boot-3-starter</artifactId>
-    <version>4.3.2</version>
+    <version>4.3.3</version>
 </dependency>
 ```
 
@@ -553,7 +553,7 @@ public SecurityCache<String, String> securityCache(JedisPool pool) {
 
 - **The store holds secrets.** Token entries contain access and refresh tokens as plaintext JSON. Treat the cache store as confidential: restrict access (TLS, ACLs, private network / VPC-only), and keep library entries in their own namespaced/prefixed key space so you can audit and wipe them without touching other data.
 - **Keys and logs are log-safe by design.** Token fingerprints are SHA-256 hashes; JWKS/OIDC keys carry URIs and non-secret request parameters only. Library log statements for cache operations never include tokens, cache keys, or store error payloads.
-- **Revocation semantics.** JWKS entries are refreshed within one TTL period (default 10 minutes), so a key revocation propagates within that window. To force immediate propagation, delete the affected `jwks:*` keys or call `SecurityCache.clear()`.
+- **Revocation semantics.** JWKS entries are refreshed within one TTL period (default 10 minutes), so a key revocation propagates within that window. This also applies if the XSUAA service binding contains a `verificationkey`: it is only used if the JWKS cannot be retrieved, not if the JWKS no longer contains the key. To force immediate propagation, delete the affected `jwks:*` keys or call `SecurityCache.clear()`.
 
 #### Warnings
 
@@ -578,7 +578,7 @@ The SAP Cloud Security Services Integration is published to maven central: https
         <dependency>
             <groupId>com.sap.cloud.security</groupId>
             <artifactId>java-bom</artifactId>
-            <version>4.3.2</version>
+            <version>4.3.3</version>
             <scope>import</scope>
             <type>pom</type>
         </dependency>
