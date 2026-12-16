@@ -27,6 +27,12 @@ import org.springframework.web.client.RestOperations;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -185,6 +191,96 @@ public class XsuaaJwtDecoderTest {
 		assertThat(XsuaaJwtDecoder.isLocalhostUrl("https://localhost@evil.com/token_keys")).isFalse();
 		assertThat(XsuaaJwtDecoder.isLocalhostUrl("http://localhost#fragment")).isFalse();
 		assertThat(XsuaaJwtDecoder.isLocalhostUrl(null)).isFalse();
+	}
+
+	@Test
+	public void decode_keyNotInJwks_doesNotFallBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		final JwtDecoder cut = decoderWithJwks(keyPair, ResponseEntity.ok().body(jwks));
+
+		assertThatThrownBy(() -> cut.decode(signedToken(keyPair, "unknown-key-id")))
+				.isInstanceOf(JwtException.class)
+				.hasMessageNotContaining("fallback");
+	}
+
+	@Test
+	public void decode_keyInJwksDoesNotMatch_doesNotFallBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		final JwtDecoder cut = decoderWithJwks(keyPair, ResponseEntity.ok().body(jwks));
+
+		assertThatThrownBy(() -> cut.decode(signedToken(keyPair, "default-kid")))
+				.isInstanceOf(JwtException.class)
+				.hasMessageNotContaining("fallback");
+	}
+
+	@Test
+	public void decode_missingKid_doesNotFallBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		final JwtDecoder cut = decoderWithJwks(keyPair, ResponseEntity.ok().body(jwks));
+
+		assertThatThrownBy(() -> cut.decode(signedToken(keyPair, null)))
+				.isInstanceOf(JwtException.class)
+				.hasMessageContaining("kid is null");
+	}
+
+	@Test
+	public void decode_jwksUnavailable_fallsBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		final JwtDecoder cut = decoderWithJwks(keyPair, ResponseEntity.internalServerError().build());
+
+		assertThat(cut.decode(signedToken(keyPair, "unknown-key-id")).getClaimAsString(TokenClaims.CLAIM_CLIENT_ID))
+				.isEqualTo("sb-clientId!t0815");
+	}
+
+	@Test
+	public void decode_withoutUaaDomain_fallsBackToVerificationKey() throws Exception {
+		KeyPair keyPair = generateKeyPair();
+		XsuaaServiceConfiguration config = Mockito.mock(XsuaaServiceConfiguration.class);
+		Mockito.when(config.getClientId()).thenReturn("sb-clientId!t0815");
+		Mockito.when(config.getVerificationKey()).thenReturn(pem(keyPair.getPublic()));
+
+		final JwtDecoder cut = new XsuaaJwtDecoderBuilder(config).build();
+
+		assertThat(cut.decode(signedToken(keyPair, null)).getClaimAsString(TokenClaims.CLAIM_CLIENT_ID))
+				.isEqualTo("sb-clientId!t0815");
+	}
+
+	private static JwtDecoder decoderWithJwks(KeyPair keyPair, ResponseEntity<String> jwksResponse) {
+		XsuaaServiceConfiguration config = Mockito.mock(XsuaaServiceConfiguration.class);
+		Mockito.when(config.getUaaDomain()).thenReturn("authentication.eu10.hana.ondemand.com");
+		Mockito.when(config.getClientId()).thenReturn("sb-clientId!t0815");
+		Mockito.when(config.getVerificationKey()).thenReturn(pem(keyPair.getPublic()));
+		RestOperations restTemplate = Mockito.mock(RestOperations.class);
+		Mockito.when(restTemplate.exchange(any(), eq(String.class))).thenReturn(jwksResponse);
+
+		return new XsuaaJwtDecoderBuilder(config)
+				.withRestOperations(restTemplate)
+				.build();
+	}
+
+	private static String pem(PublicKey publicKey) {
+		return "-----BEGIN PUBLIC KEY-----\n"
+				+ Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8)).encodeToString(publicKey.getEncoded())
+				+ "\n-----END PUBLIC KEY-----";
+	}
+
+	private static KeyPair generateKeyPair() throws NoSuchAlgorithmException {
+		KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+		generator.initialize(2048);
+		return generator.generateKeyPair();
+	}
+
+	private static String signedToken(KeyPair keyPair, String kid) throws Exception {
+		Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+		String header = kid == null ? "{\"alg\":\"RS256\"}" : "{\"alg\":\"RS256\",\"kid\":\"" + kid + "\"}";
+		String payload = "{\"aud\":[\"sb-clientId!t0815\"],\"cid\":\"sb-clientId!t0815\",\"zid\":\"uaa\","
+				+ "\"exp\":6974031600}";
+		String signingInput = encoder.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "."
+				+ encoder.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+		Signature signature = Signature.getInstance("SHA256withRSA");
+		signature.initSign(keyPair.getPrivate());
+		signature.update(signingInput.getBytes(StandardCharsets.UTF_8));
+		return signingInput + "." + encoder.encodeToString(signature.sign());
 	}
 
 }
