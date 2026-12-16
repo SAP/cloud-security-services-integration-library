@@ -210,7 +210,7 @@ class OAuth2TokenKeyServiceWithCache implements Cacheable {
     LOGGER.warn("No matching key found in the JWKS for the requested keyId and algorithm."
         + " Note: JWKS entries with algorithms not supported by this library, or malformed entries,"
         + " are dropped at parse time - see earlier 'Skipping JWK entry' log lines for details.");
-    throw new IllegalArgumentException("Key with kid " + keyParameters.keyId + " not found in JWKS.");
+    throw new JwksKeyNotFoundException("Key with kid " + keyParameters.keyId + " not found in JWKS.");
   }
 
   private JsonWebKeySet fetchAndCache(

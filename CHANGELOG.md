@@ -1,6 +1,13 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## 4.3.3
+
+- Hardening of the `verificationkey` fallback in XSUAA token validation (java-security-core, java-security)
+  - The static `verificationkey` from the XSUAA service credentials is no longer used when the JWKS was retrieved successfully but does not contain the key referenced by the token, or when the token has no `kid` header. Such tokens are now rejected, so removing a key from the JWKS takes effect within the JWKS cache TTL.
+  - The fallback is still used when the JWKS cannot be retrieved (e.g. network errors) and in XSA legacy mode. Its use outside legacy mode is now logged as a warning.
+  - **Test setups:** tests that validate tokens signed with the `verificationkey` while a JWKS without this key is available must either serve the key via the JWKS or let the JWKS retrieval fail. Tokens created with `JwtGenerator` from `java-security-test` include a `kid` header and are not affected.
+
 ## 4.3.2
 
 - Hardening of tenant subdomain handling in token flows (token-client)
