@@ -6,30 +6,22 @@
 package com.sap.cloud.security.mtls;
 
 import com.sap.cloud.security.config.ClientCertificate;
-import org.junit.jupiter.api.Test;
 import com.sap.cloud.security.config.ClientCredentials;
-import org.junit.jupiter.api.Test;
 import org.apache.commons.io.IOUtils;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import java.io.IOException;
-import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
-import org.junit.jupiter.api.Test;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.Security;
-import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import org.junit.jupiter.api.Test;
 
 public class SSLContextFactoryTest {
 	SSLContextFactory cut;
