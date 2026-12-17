@@ -110,13 +110,14 @@ public class SSLContextFactory {
 		return sslContext;
 	}
 
-	KeyStore initializeKeyStore(PrivateKey privateKey, Certificate[] certificateChain, String defaultType)
+	private KeyStore initializeKeyStore(PrivateKey privateKey, Certificate[] certificateChain)
 			throws GeneralSecurityException, IOException {
 		String configuredType = System.getProperty(KEYSTORE_TYPE_PROPERTY);
 		if (configuredType != null && !configuredType.isBlank()) {
 			// an explicit configuration must fail loudly instead of silently being replaced
 			return populateKeyStore(configuredType.trim(), privateKey, certificateChain);
 		}
+		String defaultType = KeyStore.getDefaultType();
 		try {
 			return populateKeyStore(defaultType, privateKey, certificateChain);
 		} catch (GeneralSecurityException | IOException e) {
@@ -177,7 +178,7 @@ public class SSLContextFactory {
 		Certificate[] certificateChain = getCertificateChain(clientIdentity);
 		PrivateKey privateKey = getPrivateKey(clientIdentity);
 
-		return initializeKeyStore(privateKey, certificateChain, KeyStore.getDefaultType());
+		return initializeKeyStore(privateKey, certificateChain);
 	}
 
 	private PrivateKey getPrivateKey(final ClientIdentity clientIdentity) throws GeneralSecurityException {

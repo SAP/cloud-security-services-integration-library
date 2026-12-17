@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
-import java.security.PrivateKey;
+import java.security.Security;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,15 +123,19 @@ public class SSLContextFactoryTest {
 	}
 
 	@Test
-	public void initializeKeyStore_fallsBackToPkcs12WhenDefaultTypeIsUnusable()
+	public void createKeyStore_fallsBackToPkcs12WhenDefaultTypeIsUnusable()
 			throws GeneralSecurityException, IOException {
-		KeyStore source = cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null));
-		PrivateKey privateKey = (PrivateKey) source.getKey("key-alias", new char[0]);
+		String originalDefaultType = Security.getProperty("keystore.type");
+		try {
+			Security.setProperty("keystore.type", "NoSuchType");
 
-		KeyStore keyStore = cut.initializeKeyStore(privateKey, source.getCertificateChain("key-alias"), "NoSuchType");
+			KeyStore keyStore = cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null));
 
-		assertThat(keyStore.getType()).isEqualToIgnoringCase("PKCS12");
-		assertThat(keyStore.isKeyEntry("key-alias")).isTrue();
+			assertThat(keyStore.getType()).isEqualToIgnoringCase("PKCS12");
+			assertThat(keyStore.isKeyEntry("key-alias")).isTrue();
+		} finally {
+			Security.setProperty("keystore.type", originalDefaultType);
+		}
 	}
 
 	@Test
