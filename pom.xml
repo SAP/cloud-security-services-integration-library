@@ -57,7 +57,7 @@
 		<slf4j.api.version>2.0.20</slf4j.api.version> <!--see also here http://www.slf4j.org/faq.html#changesInVersion18 -->
 		<org.json.version>20260814</org.json.version>
 		<sap.cloud.env.servicebinding.version>0.31.0</sap.cloud.env.servicebinding.version>
-		<apache.httpclient5.version>5.6.6</apache.httpclient5.version>
+		<apache.httpclient5.version>5.7</apache.httpclient5.version>
 		<apache.httpclient.version>4.5.14</apache.httpclient.version>
 		<!-- Targeted overrides for dependencies used by tests and provided HTTP clients. -->
 		<apache.httpcore5.version>5.5.1</apache.httpcore5.version>
