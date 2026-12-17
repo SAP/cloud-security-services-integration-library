@@ -126,7 +126,12 @@ public class SSLContextFactory {
 			}
 			logger.warn("Could not create KeyStore of default type '{}', falling back to '{}': {}", defaultType,
 					FALLBACK_KEYSTORE_TYPE, e.getMessage());
-			return populateKeyStore(FALLBACK_KEYSTORE_TYPE, privateKey, certificateChain);
+			try {
+				return populateKeyStore(FALLBACK_KEYSTORE_TYPE, privateKey, certificateChain);
+			} catch (GeneralSecurityException | IOException fallbackException) {
+				fallbackException.addSuppressed(e);
+				throw fallbackException;
+			}
 		}
 	}
 
