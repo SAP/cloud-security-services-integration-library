@@ -34,6 +34,12 @@ import static com.sap.cloud.security.xsuaa.Assertions.assertNotNull;
  * Creates a SSLContext (without Bouncy Castle crypto lib).
  */
 public class SSLContextFactory {
+	/**
+	 * JVM system property to enforce a specific KeyStore type, e.g. {@code JKS}. If not set, the JVM default type
+	 * ({@link KeyStore#getDefaultType()}) is used with a fallback to {@code PKCS12}.
+	 */
+	public static final String KEYSTORE_TYPE_PROPERTY = "com.sap.cloud.security.mtls.keystoreType";
+	private static final String FALLBACK_KEYSTORE_TYPE = "PKCS12";
 	private static final char[] noPassword = "".toCharArray();
 	private static final SSLContextFactory instance = new SSLContextFactory();
 	private final Logger logger;
@@ -104,9 +110,28 @@ public class SSLContextFactory {
 		return sslContext;
 	}
 
-	private KeyStore initializeKeyStore(PrivateKey privateKey, Certificate[] certificateChain)
-			throws KeyStoreException, IOException, NoSuchAlgorithmException, CertificateException {
-		KeyStore keystore = KeyStore.getInstance("jks");
+	KeyStore initializeKeyStore(PrivateKey privateKey, Certificate[] certificateChain, String defaultType)
+			throws GeneralSecurityException, IOException {
+		String configuredType = System.getProperty(KEYSTORE_TYPE_PROPERTY);
+		if (configuredType != null && !configuredType.isBlank()) {
+			// an explicit configuration must fail loudly instead of silently being replaced
+			return populateKeyStore(configuredType.trim(), privateKey, certificateChain);
+		}
+		try {
+			return populateKeyStore(defaultType, privateKey, certificateChain);
+		} catch (GeneralSecurityException | IOException e) {
+			if (FALLBACK_KEYSTORE_TYPE.equalsIgnoreCase(defaultType)) {
+				throw e;
+			}
+			logger.warn("Could not create KeyStore of default type '{}', falling back to '{}': {}", defaultType,
+					FALLBACK_KEYSTORE_TYPE, e.getMessage());
+			return populateKeyStore(FALLBACK_KEYSTORE_TYPE, privateKey, certificateChain);
+		}
+	}
+
+	private KeyStore populateKeyStore(String type, PrivateKey privateKey, Certificate[] certificateChain)
+			throws GeneralSecurityException, IOException {
+		KeyStore keystore = KeyStore.getInstance(type);
 		keystore.load(null); // there is no data in the keystore file - loads empty keystore
 		int i = 0;
 		for (Certificate certificate : certificateChain) {
@@ -123,6 +148,9 @@ public class SSLContextFactory {
 
 	/**
 	 * Initializes a KeyStore which can be used to parameterize your Rest client, in order to support mutual TLS.
+	 * <p>
+	 * The KeyStore type is taken from the system property {@value #KEYSTORE_TYPE_PROPERTY} if set, otherwise from
+	 * {@link KeyStore#getDefaultType()} with a fallback to {@code PKCS12}.
 	 *
 	 * @param clientIdentity
 	 * 		you can get from your Service Configuration {@link OAuth2ServiceConfiguration#getClientIdentity()}
@@ -149,7 +177,7 @@ public class SSLContextFactory {
 		Certificate[] certificateChain = getCertificateChain(clientIdentity);
 		PrivateKey privateKey = getPrivateKey(clientIdentity);
 
-		return initializeKeyStore(privateKey, certificateChain);
+		return initializeKeyStore(privateKey, certificateChain, KeyStore.getDefaultType());
 	}
 
 	private PrivateKey getPrivateKey(final ClientIdentity clientIdentity) throws GeneralSecurityException {

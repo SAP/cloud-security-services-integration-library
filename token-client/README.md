@@ -310,6 +310,15 @@ Alternatively, implement a custom `SecurityHttpClientFactory` with Apache HttpCl
 
 :information_source: These values are intended as an initial configuration. If you need custom HTTP client configuration (proxy, custom timeouts, connection pooling, etc.), refer to the [Custom HTTP Client Integration](CUSTOM_HTTPCLIENT.md) guide.
 
+#### mTLS KeyStore type
+For certificate-based client identities, `SSLContextFactory` stores the client certificate and key in an in-memory KeyStore of the JVM default type (`KeyStore.getDefaultType()`, `PKCS12` on Java 9+). If that type cannot be used, e.g. in FIPS-restricted JVMs, it falls back to `PKCS12` and logs a warning.
+
+To enforce a specific type, set the JVM system property `com.sap.cloud.security.mtls.keystoreType`. An explicitly configured type is used without fallback:
+```
+-Dcom.sap.cloud.security.mtls.keystoreType=JKS
+```
+If you cannot pass JVM arguments directly (e.g. on Cloud Foundry or Kyma), use the `JAVA_TOOL_OPTIONS` environment variable.
+
 ### Cache Configuration
 
 By default, the `OAuth2TokenService` implementations (`DefaultOAuth2TokenService` and `XsuaaOAuth2TokenService` from [token-client-spring](../token-client-spring)) are caching tokens internally.

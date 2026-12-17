@@ -21,6 +21,9 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.PrivateKey;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,6 +98,40 @@ public class SSLContextFactoryTest {
 	public void createKeyStore() throws GeneralSecurityException, IOException {
 		assertThat(cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null))).isNotNull();
 		assertThat(cut.createKeyStore(new ClientCertificate(eccCertificate, eccPrivateKey, null))).isNotNull();
+	}
+
+	@Test
+	public void createKeyStore_usesJvmDefaultType() throws GeneralSecurityException, IOException {
+		KeyStore keyStore = cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null));
+
+		assertThat(keyStore.getType()).isEqualToIgnoringCase(KeyStore.getDefaultType());
+	}
+
+	@Test
+	public void createKeyStore_usesConfiguredTypeWithoutFallback() throws GeneralSecurityException, IOException {
+		try {
+			System.setProperty(SSLContextFactory.KEYSTORE_TYPE_PROPERTY, "JKS");
+			assertThat(cut.createKeyStore(new ClientCertificate(eccCertificate, eccPrivateKey, null)).getType())
+					.isEqualToIgnoringCase("JKS");
+
+			System.setProperty(SSLContextFactory.KEYSTORE_TYPE_PROPERTY, "NoSuchType");
+			assertThatThrownBy(() -> cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null)))
+					.isInstanceOf(KeyStoreException.class);
+		} finally {
+			System.clearProperty(SSLContextFactory.KEYSTORE_TYPE_PROPERTY);
+		}
+	}
+
+	@Test
+	public void initializeKeyStore_fallsBackToPkcs12WhenDefaultTypeIsUnusable()
+			throws GeneralSecurityException, IOException {
+		KeyStore source = cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null));
+		PrivateKey privateKey = (PrivateKey) source.getKey("key-alias", new char[0]);
+
+		KeyStore keyStore = cut.initializeKeyStore(privateKey, source.getCertificateChain("key-alias"), "NoSuchType");
+
+		assertThat(keyStore.getType()).isEqualToIgnoringCase("PKCS12");
+		assertThat(keyStore.isKeyEntry("key-alias")).isTrue();
 	}
 
 	@Test
