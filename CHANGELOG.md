@@ -1,7 +1,7 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
-## 4.4.0
+## 4.3.3
 
 - Configurable KeyStore type for mTLS client certificates (token-client)
   - `SSLContextFactory` no longer hard-codes `JKS` for the in-memory KeyStore that holds the client certificate and key. It now uses the JVM default type (`KeyStore.getDefaultType()`, `PKCS12` on Java 9+) and falls back to `PKCS12` if the default type cannot be created or populated, e.g. in FIPS-restricted JVMs without a `JKS` provider.
