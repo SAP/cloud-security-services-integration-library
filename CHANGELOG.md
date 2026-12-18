@@ -1,6 +1,13 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## 4.3.3
+
+- Configurable KeyStore type for mTLS client certificates (token-client)
+  - `SSLContextFactory` no longer hard-codes `JKS` for the in-memory KeyStore that holds the client certificate and key. It now uses the JVM default type (`KeyStore.getDefaultType()`, `PKCS12` on Java 9+) and falls back to `PKCS12` if the default type cannot be created or populated, e.g. in FIPS-restricted JVMs without a `JKS` provider.
+  - The type can be enforced with the JVM system property `com.sap.cloud.security.mtls.keystoreType` (e.g. `-Dcom.sap.cloud.security.mtls.keystoreType=JKS`). An explicitly configured type is used without fallback.
+  - **Behavior change:** `SSLContextFactory.createKeyStore(ClientIdentity)` returns a KeyStore of the JVM default type instead of `JKS`. Consumers relying on `JKS` (e.g. checking `getType()` or persisting the KeyStore for JKS-only tools) can restore the previous behavior with the system property above.
+
 ## 4.3.2
 
 - Hardening of tenant subdomain handling in token flows (token-client)

@@ -33,7 +33,7 @@ Additionally, it offers an API with the [XsuaaTokenFlows](./src/main/java/com/sa
    <dependency>
        <groupId>com.sap.cloud.security.xsuaa</groupId>
        <artifactId>token-client-spring</artifactId>
-       <version>4.3.2</version>
+       <version>4.3.3</version>
    </dependency>
    ```
 
@@ -73,7 +73,7 @@ In context of a Spring Boot application you can leverage autoconfiguration provi
 <dependency>
     <groupId>com.sap.cloud.security</groupId>
     <artifactId>resourceserver-security-spring-boot-starter</artifactId>
-    <version>4.3.2</version>
+    <version>4.3.3</version>
 </dependency>
 ```
 In context of Spring Applications you will need the following dependencies:
@@ -81,7 +81,7 @@ In context of Spring Applications you will need the following dependencies:
 <dependency>
     <groupId>com.sap.cloud.security.xsuaa</groupId>
     <artifactId>token-client</artifactId>
-    <version>4.3.2</version>
+    <version>4.3.3</version>
 </dependency>
 <!-- No additional HTTP client dependency needed - Java 11 HttpClient is used by default -->
 <!-- Apache HttpClient 4 is included transitively for backward compatibility (deprecated constructors) -->
@@ -182,7 +182,7 @@ See the [OAuth2ServiceConfiguration](#oauth2serviceconfiguration) section and [H
 <dependency>
     <groupId>com.sap.cloud.security.xsuaa</groupId>
     <artifactId>token-client</artifactId>
-    <version>4.3.2</version>
+    <version>4.3.3</version>
 </dependency>
 ```
 
@@ -309,6 +309,15 @@ If you need explicit connection pool limits (e.g., for high-load scenarios), you
 Alternatively, implement a custom `SecurityHttpClientFactory` with Apache HttpClient 5 for full control over connection pooling - see [CUSTOM_HTTPCLIENT.md](CUSTOM_HTTPCLIENT.md).
 
 :information_source: These values are intended as an initial configuration. If you need custom HTTP client configuration (proxy, custom timeouts, connection pooling, etc.), refer to the [Custom HTTP Client Integration](CUSTOM_HTTPCLIENT.md) guide.
+
+#### mTLS KeyStore type
+For certificate-based client identities, `SSLContextFactory` stores the client certificate and key in an in-memory KeyStore of the JVM default type (`KeyStore.getDefaultType()`, `PKCS12` on Java 9+). If that type cannot be used, e.g. in FIPS-restricted JVMs, it falls back to `PKCS12` and logs a warning.
+
+To enforce a specific type, set the JVM system property `com.sap.cloud.security.mtls.keystoreType`. An explicitly configured type is used without fallback:
+```
+-Dcom.sap.cloud.security.mtls.keystoreType=JKS
+```
+If you cannot pass JVM arguments directly (e.g. on Cloud Foundry or Kyma), use the `JAVA_TOOL_OPTIONS` environment variable.
 
 ### Cache Configuration
 

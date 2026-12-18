@@ -6,27 +6,22 @@
 package com.sap.cloud.security.mtls;
 
 import com.sap.cloud.security.config.ClientCertificate;
-import org.junit.jupiter.api.Test;
 import com.sap.cloud.security.config.ClientCredentials;
-import org.junit.jupiter.api.Test;
 import org.apache.commons.io.IOUtils;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import java.io.IOException;
-import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
-import org.junit.jupiter.api.Test;
 import java.security.GeneralSecurityException;
-import org.junit.jupiter.api.Test;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.Security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import org.junit.jupiter.api.Test;
 
 public class SSLContextFactoryTest {
 	SSLContextFactory cut;
@@ -95,6 +90,44 @@ public class SSLContextFactoryTest {
 	public void createKeyStore() throws GeneralSecurityException, IOException {
 		assertThat(cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null))).isNotNull();
 		assertThat(cut.createKeyStore(new ClientCertificate(eccCertificate, eccPrivateKey, null))).isNotNull();
+	}
+
+	@Test
+	public void createKeyStore_usesJvmDefaultType() throws GeneralSecurityException, IOException {
+		KeyStore keyStore = cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null));
+
+		assertThat(keyStore.getType()).isEqualToIgnoringCase(KeyStore.getDefaultType());
+	}
+
+	@Test
+	public void createKeyStore_usesConfiguredTypeWithoutFallback() throws GeneralSecurityException, IOException {
+		try {
+			System.setProperty(SSLContextFactory.KEYSTORE_TYPE_PROPERTY, "JKS");
+			assertThat(cut.createKeyStore(new ClientCertificate(eccCertificate, eccPrivateKey, null)).getType())
+					.isEqualToIgnoringCase("JKS");
+
+			System.setProperty(SSLContextFactory.KEYSTORE_TYPE_PROPERTY, "NoSuchType");
+			assertThatThrownBy(() -> cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null)))
+					.isInstanceOf(KeyStoreException.class);
+		} finally {
+			System.clearProperty(SSLContextFactory.KEYSTORE_TYPE_PROPERTY);
+		}
+	}
+
+	@Test
+	public void createKeyStore_fallsBackToPkcs12WhenDefaultTypeIsUnusable()
+			throws GeneralSecurityException, IOException {
+		String originalDefaultType = Security.getProperty("keystore.type");
+		try {
+			Security.setProperty("keystore.type", "NoSuchType");
+
+			KeyStore keyStore = cut.createKeyStore(new ClientCertificate(certificates, rsaPrivateKey, null));
+
+			assertThat(keyStore.getType()).isEqualToIgnoringCase("PKCS12");
+			assertThat(keyStore.isKeyEntry("key-alias")).isTrue();
+		} finally {
+			Security.setProperty("keystore.type", originalDefaultType);
+		}
 	}
 
 	@Test
