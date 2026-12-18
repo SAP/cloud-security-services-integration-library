@@ -108,9 +108,16 @@ public class ApacheHttpClient4Executor implements HttpRequestExecutor {
 				throw new IllegalArgumentException("Unsupported HTTP method: " + method);
 		}
 
-		// Add headers
+		// Add headers. Reject CR/LF in header values to prevent HTTP header / request-line injection,
+		// matching the guard in JavaHttpClientAdapter (Apache HttpClient 4 addHeader does not reject them).
 		if (headers != null) {
-			headers.forEach(apacheRequest::addHeader);
+			headers.forEach((name, value) -> {
+				if (value != null && (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0)) {
+					throw new IllegalArgumentException(
+							"Header value for '" + name + "' contains illegal CR/LF characters.");
+				}
+				apacheRequest.addHeader(name, value);
+			});
 		}
 
 		// Add body if present and request supports entity
